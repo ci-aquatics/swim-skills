@@ -1,0 +1,2595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Swim skills player</title>
+<meta name="claude:search" content="A phone-first player for short looping swim technique animations for students and parents, opened from a QR code on a swim report. A home screen lists the animations by stroke (freestyle, backstroke, breaststroke). Each animation shows a common habit and then the fix, with a lane-rope progress bar, three short cues, one drill, and English or Korean. Like a set of short coaching clips.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{ /* The pool is the page: the clip is the water at the top, everything under it sits in the deep end (Chadwick navy).
+          One loud thing: the lane rope that fills as the clip plays. Chunky rounded type, like the Dolphins wordmark. */
+  color-scheme:dark;
+  --deep:#002B54; --deeper:#001f3f; --raised:#0b3c6e; --edge:#1c5288; --azure:#569FD3; --sky:#ACD4F1; --foam:#F6FBFF; --soft:#b7d2ea;
+  --habit:#f5a95c; --fix:#74d7a0;
+  --font:"Baloo 2","Jua","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif; }
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ --deep:#002446; --deeper:#001a36; } }
+:root[data-theme="dark"]{ --deep:#002446; --deeper:#001a36; }
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--deep);color:var(--foam);font-family:var(--font);font-size:17px;line-height:1.3;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+html:lang(ko){word-break:keep-all;overflow-wrap:anywhere}
+/* Korean: the chunky face for names and titles, a plainer one where there is more to read */
+html:lang(ko) body{font-family:"Baloo 2","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
+html:lang(ko) :is(h1,.where,.tab,.part,.card span,.more h2,.soon){font-family:var(--font)}
+[hidden]{display:none!important}
+.col{max-width:760px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bar{display:flex;align-items:center;gap:10px;height:56px;padding:0 12px 0 8px}
+.back{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.back svg{width:22px;height:22px;stroke:var(--foam);stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.crest{width:44px;height:40px;object-fit:contain;background:#fff;border-radius:10px;padding:2px;margin-left:4px}
+.where{flex:1 1 auto;min-width:0;font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lang{display:flex;border-radius:999px;background:var(--deeper);padding:3px}
+.lang button{min-width:42px;height:36px;padding:0 10px;border-radius:999px;font-size:15px;font-weight:700;color:var(--soft)}
+.lang button[aria-pressed="true"]{background:var(--sky);color:var(--deep)}
+</style>
+<header class="bar col">
+  <button type="button" class="back" id="back" aria-label="All skills"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <img class="crest" id="crest" src="data:image/jpeg;base64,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" alt="Chadwick Dolphins">
+  <div class="where" id="where"></div>
+  <div class="lang" role="group" id="langBox">
+    <button type="button" id="langEn" aria-pressed="true" lang="en">EN</button>
+    <button type="button" id="langKo" aria-pressed="false" lang="ko">한</button>
+  </div>
+</header>
+
+<style>
+/* ---------- home: pick a skill ---------- */
+.tabs{display:flex;gap:4px;padding:6px 12px 0;border-bottom:3px solid var(--raised)}
+.tab{position:relative;flex:1 1 0;min-height:46px;padding:0 4px;font-size:17px;font-weight:700;color:var(--soft)}
+.tab[aria-selected="true"]{color:var(--foam)}
+.tab[aria-selected="true"]::after{content:"";position:absolute;left:8px;right:8px;bottom:-3px;height:3px;border-radius:2px;background:var(--sky)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px 12px 40px}
+@media (min-width:640px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}}
+.card{display:block;text-align:left;border-radius:16px;overflow:hidden;background:var(--raised)}
+.card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--sky)}
+.card span{display:block;padding:9px 12px 11px;font-size:17px;font-weight:700;line-height:1.15}
+.soon{grid-column:1/-1;margin:28px 0;text-align:center;color:var(--soft);font-size:19px;font-weight:600}
+</style>
+<main id="home" class="col" hidden>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<style>
+/* ---------- player ---------- */
+.stage{position:relative;background:#dcedf8}
+#stage{display:block;width:100%;aspect-ratio:4/3}
+@media (min-width:760px){.stage{border-radius:18px;overflow:hidden}#stage{aspect-ratio:16/10}}
+.tap{position:absolute;inset:0}
+/* the lane rope: a float for every beat of the clip, a buoy between the two parts */
+.rope{display:flex;align-items:center;gap:3px;padding:12px 12px 2px}
+.pp{flex:0 0 44px;width:44px;height:44px;margin-right:7px;border-radius:50%;background:var(--sky);display:grid;place-items:center}
+.pp svg{width:20px;height:20px;fill:var(--deep)}
+.pp .i-play{display:none;margin-left:3px}
+.pp.is-paused .i-play{display:block}
+.pp.is-paused .i-pause{display:none}
+.rope .half{flex:1 1 0;display:flex;align-items:center;gap:3px;min-height:28px}
+.rope b{flex:1 1 0;height:14px;border-radius:5px;background:var(--raised);box-shadow:inset 0 0 0 2px var(--edge)}
+.rope b.on{background:var(--sky);box-shadow:none}
+.rope b.on:nth-child(even){background:var(--foam)}
+.rope b.now{height:22px;border-radius:7px}
+.rope .buoy{flex:0 0 12px;height:26px;border-radius:6px;background:var(--azure)}
+.parts{display:flex;gap:3px;padding:0 12px 0 63px}
+.part{flex:1 1 0;display:flex;align-items:center;gap:7px;min-height:44px;font-size:18px;font-weight:700;color:var(--soft)}
+.part:last-child{padding-left:15px}
+.part svg{width:22px;height:22px;flex:0 0 auto}
+.part[aria-pressed="true"]{color:var(--foam)}
+.sheet{padding:10px 16px 44px}
+h1{margin:8px 0 14px;font-size:clamp(30px,8.4vw,40px);line-height:1.02;font-weight:800;letter-spacing:-.01em;text-wrap:balance}
+html:lang(ko) h1{font-weight:400;letter-spacing:0;line-height:1.12}
+.cues{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:cue}
+.cues li{counter-increment:cue;display:grid;grid-template-columns:34px 1fr;align-items:baseline;font-size:21px;font-weight:600;line-height:1.18}
+.cues li::before{content:counter(cue);font-size:28px;font-weight:800;color:var(--sky);line-height:1}
+.drill{display:flex;align-items:center;gap:12px;margin:20px 0 0;padding:12px 14px;border-radius:16px;background:var(--raised);font-size:18px;font-weight:600;line-height:1.2}
+.drill svg{width:40px;height:26px;flex:0 0 auto}
+.more{margin-top:30px}
+.more h2{margin:0 0 10px;font-size:19px;font-weight:700;color:var(--soft)}
+.strip{display:flex;align-items:flex-start;gap:10px;overflow-x:auto;margin:0 -16px;padding:0 16px 6px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.strip .card{flex:0 0 46%;max-width:210px}
+.strip .card span{font-size:15px;padding:7px 10px 9px}
+</style>
+<main id="play" class="col" hidden>
+  <div class="stage">
+    <canvas id="stage" role="img" aria-label=""></canvas>
+    <button type="button" class="tap" id="tap" tabindex="-1" aria-hidden="true"></button>
+  </div>
+  <div class="rope" id="rope"><button type="button" class="pp" id="pp" aria-label="Pause"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.6"/><rect x="14" y="4" width="5" height="16" rx="1.6"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a.7.7 0 0 0 1.07.6l12-7.5a.7.7 0 0 0 0-1.2l-12-7.5A.7.7 0 0 0 7 4.5z"/></svg></button></div>
+  <div class="parts">
+    <button type="button" class="part" data-part="0" aria-pressed="true"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#f5a95c"/><path d="M7 7l8 8M15 7l-8 8" stroke="#002B54" stroke-width="2.6" stroke-linecap="round"/></svg><span data-u="habit"></span></button>
+    <button type="button" class="part" data-part="1" aria-pressed="false"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#74d7a0"/><path d="M6.4 11.4l3.1 3.1 6.2-6.6" stroke="#002B54" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><span data-u="fix"></span></button>
+  </div>
+  <section class="sheet">
+    <h1 id="title"></h1>
+    <ol class="cues"><li id="c1"></li><li id="c2"></li><li id="c3"></li></ol>
+    <p class="drill"><svg viewBox="0 0 40 26" aria-hidden="true"><rect x="2" y="3" width="36" height="20" rx="9" fill="#569FD3"/><rect x="13" y="9" width="14" height="8" rx="4" fill="#002B54" opacity=".35"/></svg><span id="drill"></span></p>
+    <div class="more" id="more"><h2 id="moreTitle"></h2><div class="strip" id="strip"></div></div>
+  </section>
+</main>
+
+<script>window.PLAYER_CONFIG_SLOT = 1;</script>
+<script>
+// A page that hosts this player can set these before it runs:
+//   window.PLAYER_START = 'kick';        one skill, or several: 'kick,roll'
+//   window.PLAYER_SOLO = true;           only show those skills (for a QR code on a report)
+//   window.PLAYER_LANG = 'ko';
+const SWIM_ENGINES = {
+  breath: function () {
+(() => {
+  'use strict';
+  // ------------------------------------------------------------------
+  // Freestyle side breathing: a code-drawn side view of one swimmer.
+  // Scene 1 shows the habit (head lifts, hips sink). Scene 2 shows the fix
+  // (head turns with the body, one goggle stays in the water).
+  // Units: 1 = one head length. x points the way the swimmer goes, y is up,
+  // y = 0 is the still water surface.
+  // ------------------------------------------------------------------
+  const TAU = Math.PI * 2, DEG = Math.PI / 180;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ss = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const ramp = (x, a, b) => ss((x - a) / (b - a));
+  const pulse = (x, a, b, c, d) => ramp(x, a, b) * (1 - ramp(x, c, d));
+  const frac = (x) => x - Math.floor(x);
+  const rnd = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const G = (x, c, w) => Math.exp(-((x - c) / w) * ((x - c) / w));
+
+  // Smooth closed loop through keyframes [phase, v1, v2, ...].
+  function loopSpline(keys) {
+    const n = keys.length, dim = keys[0].length - 1;
+    const tt = (i) => keys[((i % n) + n) % n][0] + Math.floor(i / n);
+    const pv = (i, d) => keys[((i % n) + n) % n][d + 1];
+    const m = [];
+    for (let i = 0; i < n; i++) {
+      const row = [];
+      for (let d = 0; d < dim; d++) row.push((pv(i + 1, d) - pv(i - 1, d)) / (tt(i + 1) - tt(i - 1)));
+      m.push(row);
+    }
+    return (ph) => {
+      ph = frac(ph);
+      let i = -1;
+      for (let j = 0; j < n; j++) if (keys[j][0] <= ph) i = j;
+      const i0 = i === -1 ? n - 1 : i, i1 = (i0 + 1) % n;
+      const t0 = i === -1 ? keys[n - 1][0] - 1 : keys[i0][0];
+      const t1 = i === -1 ? keys[0][0] : i0 === n - 1 ? keys[0][0] + 1 : keys[i1][0];
+      const h = t1 - t0, u = (ph - t0) / h, u2 = u * u, u3 = u2 * u;
+      const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+      const out = new Array(dim);
+      for (let d = 0; d < dim; d++) {
+        out[d] = h00 * keys[i0][d + 1] + h10 * h * m[i0][d] + h01 * keys[i1][d + 1] + h11 * h * m[i1][d];
+      }
+      return out;
+    };
+  }
+
+  // One arm cycle. Positions are measured from the shoulder joint.
+  // phase 0 = hand enters the water. [phase, elbowX, elbowY, wristX, wristY, handTilt]
+  const ARM = loopSpline([
+    [0.00, 0.86, 0.58, 1.74, 0.34, -8],
+    [0.10, 1.10, 0.02, 2.10, -0.06, 0],
+    [0.22, 1.09, -0.04, 2.08, -0.16, 0],
+    [0.32, 1.00, -0.14, 1.76, -0.66, -8],
+    [0.42, 0.45, -0.42, 0.40, -1.36, -5],
+    [0.52, -0.15, -0.40, -0.45, -1.16, 5],
+    [0.60, -0.72, -0.12, -1.35, -0.64, 8],
+    [0.66, -1.02, 0.26, -1.80, 0.02, 0],
+    [0.71, -0.92, 0.58, -1.58, 0.22, -15],
+    [0.76, -0.68, 0.76, -1.05, 0.34, -20],
+    [0.81, -0.38, 0.80, -0.30, 0.34, -5],
+    [0.86, -0.02, 0.80, 0.42, 0.40, 6],
+    [0.91, 0.38, 0.78, 1.00, 0.50, 2],
+    [0.96, 0.70, 0.70, 1.48, 0.48, -5],
+  ]);
+  const UPPER = 1.12, FORE = 1.02, HAND = 0.46;
+
+  // ------------------------------------------------------------------
+  // Timeline: each scene is stepped once at load, so any moment can be
+  // drawn directly (needed for pause, jumping between parts, and freezes).
+  // ------------------------------------------------------------------
+  const TC = 2.3;          // seconds for one full arm cycle
+  const DT = 1 / 120;
+  const PH0 = 0.45;        // arm phase at the start of a scene
+  const V0 = 3.1;          // forward speed, head lengths per second
+
+  const envLift = (ph, cycles) => { let m = 0; for (const c of cycles) m = Math.max(m, pulse(ph - c, 0.33, 0.55, 0.95, 1.17)); return m; };
+  const envTurn = (ph, cycles) => { let m = 0; for (const c of cycles) m = Math.max(m, pulse(ph - c, 0.46, 0.64, 0.80, 0.97)); return m; };
+
+  const SCRIPT = {
+    // pre: slow motion on the way into the freeze [fromPhase, rate]; slow: slow motion after it [from, to, rate]
+    bad: { cycles: [1, 2], pre: [1.36, 0.55], freezePh: 1.72, hold: 3.6, endPh: 3.32, slow: null, marks: { cue: 1.33 } },
+    good: { cycles: [1, 2], pre: [1.42, 0.4], freezePh: 1.715, hold: 4.0, endPh: 3.30, slow: [2.40, 3.04, 0.55], marks: { zoom: 1.36, cue: 1.40 } },
+  };
+
+  function buildScene(kind) {
+    const sc = SCRIPT[kind];
+    const tau = [], phA = [], sA = [], XA = [];
+    const ev = { entryN: [], entryF: [], kick: [], bub: [] };
+    let t = 0, ta = 0, ph = PH0, s = 0, X = 0, mode = 0, holdT = 0, upT = 0, tHold0 = -1, tHold1 = -1, lastBub = -1;
+    const tm = {};
+    const DEC = 0.045;        // phase over which the motion eases to a stop
+    for (let i = 0; i < 120 * 45; i++) {
+      tau.push(ta); phA.push(ph); sA.push(s); XA.push(X);
+      if (ph >= sc.endPh) break;
+      let rate = 1;
+      for (const name in sc.marks) if (!(name in tm) && ph >= sc.marks[name]) tm[name] = t;
+      if (mode === 0) {
+        const pre = lerp(1, sc.pre[1], ramp(ph, sc.pre[0], sc.pre[0] + 0.06));
+        if (ph >= sc.freezePh) { mode = 1; holdT = 0; tHold0 = t; rate = 0; }
+        else if (ph > sc.freezePh - DEC) rate = lerp(pre, 0.10, ss((ph - (sc.freezePh - DEC)) / DEC));
+        else rate = pre;
+      } else if (mode === 1) {
+        rate = 0; holdT += DT;
+        if (holdT >= sc.hold) { mode = 2; upT = 0; tHold1 = t; }
+      } else if (mode === 2) {
+        upT += DT; rate = lerp(0.10, 1, ss(upT / 0.45));
+        if (upT >= 0.45) mode = 3;
+      }
+      if (mode === 3 && sc.slow) rate *= 1 - (1 - sc.slow[2]) * pulse(ph, sc.slow[0], sc.slow[0] + 0.1, sc.slow[1] - 0.1, sc.slow[1]);
+      const dta = DT * rate, ph2 = ph + dta / TC;
+      if (Math.floor(ph2) > Math.floor(ph)) ev.entryN.push({ tau: ta, X, s, k: ev.entryN.length });
+      if (Math.floor(ph2 + 0.5) > Math.floor(ph + 0.5)) ev.entryF.push({ tau: ta, X, s, k: ev.entryF.length });
+      const kp = 3 * ph + 0.6 / TAU, kp2 = 3 * ph2 + 0.6 / TAU;
+      if (Math.floor(kp2 + 0.25) > Math.floor(kp + 0.25)) ev.kick.push({ tau: ta, X, s, k: ev.kick.length, far: 0 });
+      if (Math.floor(kp2 + 0.75) > Math.floor(kp + 0.75)) ev.kick.push({ tau: ta, X, s, k: ev.kick.length, far: 1 });
+      const L = kind === 'bad' ? envLift(ph, sc.cycles) : 0;
+      const tc = L > s ? 0.26 : 0.85;
+      s += (L - s) * (1 - Math.exp(-dta / tc));
+      X += V0 * (1 - 0.55 * s) * dta;
+      if (kind === 'good' && dta > 0) {
+        const b = envTurn(ph, sc.cycles);
+        if (b < 0.12 && ta - lastBub >= 0.07) { ev.bub.push({ tau: ta, X, k: ev.bub.length }); lastBub = ta; }
+      }
+      ta += dta; ph = ph2; t += DT;
+    }
+    return { kind, sc, n: tau.length, dur: (tau.length - 1) * DT, tau, ph: phA, s: sA, X: XA, ev, tHold0, tHold1, tm };
+  }
+
+  function stateAt(S, t) {
+    const f = clamp(t / DT, 0, S.n - 1), i = Math.floor(f), j = Math.min(S.n - 1, i + 1), u = f - i;
+    const ph = lerp(S.ph[i], S.ph[j], u);
+    return {
+      ph, tau: lerp(S.tau[i], S.tau[j], u), s: lerp(S.s[i], S.s[j], u), X: lerp(S.X[i], S.X[j], u),
+      L: S.kind === 'bad' ? envLift(ph, S.sc.cycles) : 0,
+      b: S.kind === 'good' ? envTurn(ph, S.sc.cycles) : 0,
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // Pose: where every joint is for a given moment.
+  // ------------------------------------------------------------------
+  function pose(st, kind) {
+    const ph = st.ph, s = st.s, L = st.L, b = st.b;
+    const roll = (40 + 6 * b) * DEG * Math.sin(TAU * (ph - 0.45)) * (1 - 0.55 * s);
+    const pitch = 17 * DEG * s;
+    const rise = 0.08 * L;
+    const cp = Math.cos(pitch), sp = Math.sin(pitch), PX = -0.55, PY = -0.36;
+    const B = (x, y) => [PX + (x - PX) * cp - (y - PY) * sp, PY + rise + (x - PX) * sp + (y - PY) * cp];
+    const sr = Math.sin(roll);
+
+    const sN = B(0.05, -0.34 + 0.42 * sr), sF = B(0.05, -0.34 - 0.42 * sr);
+    const arm = (S, phase, press) => {
+      const k = ARM(phase);
+      let ex = k[0], ey = k[1], wx = k[2], wy = k[3];
+      if (press > 0) { ey -= 0.30 * press; wy -= 0.80 * press; wx -= 0.22 * press; }
+      let ul = Math.hypot(ex, ey);
+      if (ul > UPPER) { ex *= UPPER / ul; ey *= UPPER / ul; }
+      let fx = wx - ex, fy = wy - ey; const fl = Math.hypot(fx, fy);
+      if (fl > FORE) { fx *= FORE / fl; fy *= FORE / fl; }
+      const e = [S[0] + ex, S[1] + ey], w = [e[0] + fx, e[1] + fy];
+      const fa = Math.atan2(fy, fx) + k[4] * DEG, hl = HAND * clamp(Math.hypot(fx, fy) / FORE + 0.12, 0.55, 1);
+      return { s: S, e, w, h: [w[0] + hl * Math.cos(fa), w[1] + hl * Math.sin(fa)] };
+    };
+    const press = L * pulse(frac(ph + 0.5), 0.02, 0.12, 0.36, 0.48);
+    const aN = arm(sN, ph, 0), aF = arm(sF, ph + 0.5, press);
+
+    const kick = (hip, psi) => {
+      const At = (8.5 - 2.5 * s) * DEG, bias = (4 + 10 * s) * DEG, F = (12 + 4 * s) * DEG;
+      const a1 = bias + At * Math.sin(psi);
+      const a2 = a1 - F * Math.pow(Math.max(0, Math.cos(psi + 0.5)), 1.4);
+      const a3 = a2 - 6 * DEG * Math.cos(psi);
+      const kx = hip[0] - 1.45 * Math.cos(a1), ky = hip[1] - 1.45 * Math.sin(a1);
+      const ax = kx - 1.40 * Math.cos(a2), ay = ky - 1.40 * Math.sin(a2);
+      const tx = ax - 0.62 * Math.cos(a3), ty = ay - 0.62 * Math.sin(a3);
+      return [B(hip[0], hip[1]), B(kx, ky), B(ax, ay), B(tx, ty)];
+    };
+    const hr = Math.sin(roll * 0.5), psi = TAU * 3 * ph + 0.6;
+    const legN = kick([-2.05, -0.38 + 0.10 * hr], psi), legF = kick([-2.05, -0.38 - 0.10 * hr], psi + Math.PI);
+
+    const ST = [[0.26, 0.44, 0.90], [0.08, 0.70, 1.30], [-0.50, 0.74, 1.22], [-1.05, 0.62, 0.98], [-1.70, 0.66, 1.06], [-2.18, 0.56, 0.90], [-2.40, 0.30, 0.50]];
+    const top = [], bot = [], stripe = [];
+    for (const [x, d, w] of ST) {
+      const t = clamp((0.08 - x) / 2.26, 0, 1), r = lerp(roll, roll * 0.5, t);
+      const h = 0.5 * Math.sqrt(d * d * Math.cos(r) * Math.cos(r) + w * w * Math.sin(r) * Math.sin(r));
+      const yc = lerp(-0.34, -0.38, t);
+      top.push(B(x, yc + h)); bot.push(B(x, yc - h)); stripe.push(B(x, yc + 0.46 * w * Math.sin(r)));
+    }
+
+    const theta = kind === 'bad' ? 18 * DEG * L : 85 * DEG * b;
+    const hp = 60 * DEG * L;
+    const n0 = B(0.14, -0.30), na = pitch + 0.55 * hp;
+    const hc = [n0[0] + 0.78 * Math.cos(na), n0[1] + 0.78 * Math.sin(na) + 0.04 + (kind === 'good' ? 0.10 * Math.sin(theta) : 0)];
+    const hAng = pitch + hp;
+    const mouth = kind === 'bad' ? ramp(L, 0.7, 1) : ramp(b, 0.85, 1);
+    const exhale = kind === 'good' ? 1 - ramp(b, 0.05, 0.2) : 0;
+    return { aN, aF, legN, legF, top, bot, stripe, n0, hc, hAng, theta, mouth, exhale, roll, pitch, B };
+  }
+
+  // ------------------------------------------------------------------
+  // Drawing
+  // ------------------------------------------------------------------
+  const C = {
+    skin: '#f1c39e', skinLine: '#b3764f', skinFar: '#d8a781', skinFarLine: '#a56d49',
+    suit: '#002B54', suitFar: '#00203f', suitLine: '#00152b', stripe: '#8cc4ec',
+    cap: '#ffffff', capLine: '#8097b1', goggle: '#0b1f40', lens: '#a8dcf6', mouth: '#7a3526',
+  };
+
+  function capsule(ctx, a, b, r1, r2) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1e-6;
+    const ang = Math.atan2(dy, dx), be = Math.acos(clamp((r1 - r2) / d, -1, 1));
+    ctx.beginPath();
+    ctx.arc(a[0], a[1], r1, ang + be, ang + TAU - be, false);
+    ctx.arc(b[0], b[1], r2, ang - be, ang + be, false);
+    ctx.closePath();
+  }
+  // A chain of tapered segments with one outline around the whole limb.
+  function chain(ctx, pts, rad, fill, line, lw) {
+    ctx.fillStyle = line;
+    for (let i = 0; i < pts.length - 1; i++) { capsule(ctx, pts[i], pts[i + 1], rad[i] + lw, rad[i + 1] + lw); ctx.fill(); }
+    ctx.fillStyle = fill;
+    for (let i = 0; i < pts.length - 1; i++) { capsule(ctx, pts[i], pts[i + 1], rad[i], rad[i + 1]); ctx.fill(); }
+  }
+  const along = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+  const LW = 0.03;
+
+  function drawArm(ctx, A, far) {
+    const skin = far ? C.skinFar : C.skin, line = far ? C.skinFarLine : C.skinLine;
+    chain(ctx, [A.s, A.e, A.w, A.h], [0.19, 0.155, 0.115, 0.08], skin, line, LW);
+    // When the elbow folds, the two halves overlap: outline the half nearer the viewer so the bend reads.
+    const ux = A.s[0] - A.e[0], uy = A.s[1] - A.e[1], fx = A.w[0] - A.e[0], fy = A.w[1] - A.e[1];
+    const fold = ramp((ux * fx + uy * fy) / ((Math.hypot(ux, uy) || 1e-6) * (Math.hypot(fx, fy) || 1e-6)), 0.05, 0.6);
+    if (fold > 0.01) {
+      const pts = far ? [A.s, A.e] : [A.e, A.w, A.h], rad = far ? [0.19, 0.155] : [0.155, 0.115, 0.08];
+      ctx.globalAlpha = fold; ctx.fillStyle = line;
+      for (let i = 0; i < pts.length - 1; i++) { capsule(ctx, pts[i], pts[i + 1], rad[i] + LW, rad[i + 1] + LW); ctx.fill(); }
+      ctx.globalAlpha = 1; ctx.fillStyle = skin;
+      for (let i = 0; i < pts.length - 1; i++) { capsule(ctx, pts[i], pts[i + 1], rad[i], rad[i + 1]); ctx.fill(); }
+    }
+    chain(ctx, [A.s, along(A.s, A.e, 0.42)], [0.215, 0.19], far ? C.suitFar : C.suit, C.suitLine, LW);
+  }
+  const LEG_R = [0.27, 0.205, 0.14, 0.075];
+  function drawLeg(ctx, Lg, far) {
+    chain(ctx, Lg, LEG_R, far ? C.skinFar : C.skin, far ? C.skinFarLine : C.skinLine, LW);
+    chain(ctx, [Lg[0], along(Lg[0], Lg[1], 0.58)], [0.29, 0.245], far ? C.suitFar : C.suit, C.suitLine, LW);
+  }
+  function smoothClosed(ctx, pts) {
+    const n = pts.length;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[i], p1 = pts[(i + 1) % n];
+      const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2;
+      if (i === 0) ctx.moveTo(mx, my);
+      const p2 = pts[(i + 2) % n];
+      ctx.quadraticCurveTo(p1[0], p1[1], (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2);
+    }
+    ctx.closePath();
+  }
+  function drawTorso(ctx, P) {
+    const ring = P.top.concat(P.bot.slice().reverse());
+    smoothClosed(ctx, ring);
+    ctx.fillStyle = C.suit; ctx.fill();
+    ctx.lineWidth = LW * 2; ctx.strokeStyle = C.suitLine; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.save(); smoothClosed(ctx, ring); ctx.clip();
+    ctx.beginPath();
+    for (let i = 1; i < P.stripe.length - 2; i++) { const p = P.stripe[i]; if (i === 1) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); }
+    ctx.lineWidth = 0.07; ctx.strokeStyle = C.stripe; ctx.lineCap = 'round'; ctx.stroke();
+    ctx.restore();
+  }
+
+  // Head: an egg with the face features placed on its surface, so turning
+  // the head slides the goggles and mouth round to face the viewer.
+  const HA = 0.64, HR = 0.55, CAP0 = 33.5 * DEG, CAPD = -0.06;
+  const LENS_B = 34 * DEG, LENS_RB = 25 * DEG, LENS_U = 0.16, LENS_RU = 0.22;
+  const capU = (beta) => {
+    const q = Math.sin(CAP0) * Math.cos(beta), A = Math.hypot(Math.cos(CAP0), q);
+    return Math.sin(Math.atan2(q, Math.cos(CAP0)) + Math.asin(clamp(CAPD / A, -1, 1)));
+  };
+  // Simple cap mark, drawn in a 1-wide box with y pointing down: three crescents for the dolphin
+  // (navy, grey, light blue) and a light blue bar where the team name sits.
+  function crescent(c, cx, cy, R, dir, half, thick) {
+    const t = ((R - thick) * (R - thick) - R * R) / (2 * (R - thick - R * Math.cos(half))), r2 = R - thick - t;
+    const a = Math.atan2(R * Math.sin(half), R * Math.cos(half) - t);
+    c.beginPath(); c.arc(cx, cy, R, dir - half, dir + half);
+    c.arc(cx + t * Math.cos(dir), cy + t * Math.sin(dir), r2, dir + a, dir - a, true); c.closePath(); c.fill();
+  }
+  function capMark(c) {
+    c.fillStyle = '#002B54'; crescent(c, -0.03, 0.02, 0.43, -2.25, 2.05, 0.10);
+    c.fillStyle = '#7fd3f5'; crescent(c, 0.00, -0.07, 0.41, 1.55, 1.05, 0.085);
+    c.fillStyle = '#566168'; crescent(c, 0.00, 0.03, 0.30, -1.80, 1.80, 0.15);
+    c.fillStyle = '#7fd3f5'; c.beginPath(); c.moveTo(-0.08, 0.12); c.lineTo(0.47, 0.12); c.arc(0.47, 0.19, 0.07, -Math.PI / 2, Math.PI / 2); c.lineTo(-0.08, 0.26); c.arc(-0.08, 0.19, 0.07, Math.PI / 2, -Math.PI / 2); c.closePath();
+    c.lineWidth = 0.05; c.strokeStyle = '#ffffff'; c.stroke(); c.fill();
+  }
+  function drawHead(ctx, P) {
+    const th = P.theta;
+    ctx.save();
+    ctx.translate(P.hc[0], P.hc[1]); ctx.rotate(P.hAng);
+    const pt = (U, g) => [HA * U, -HR * Math.sqrt(Math.max(0, 1 - U * U)) * Math.cos(clamp(g, 0, Math.PI))];
+    // nose (shows in profile, hidden when the face turns to the viewer)
+    const cn = Math.cos(th);
+    if (cn > 0.12) {
+      const Un = -0.1, ny = -(HR * Math.sqrt(1 - Un * Un) + 0.055) * cn;
+      ctx.beginPath(); ctx.arc(HA * Un, ny, 0.095 + LW, 0, TAU); ctx.fillStyle = C.skinLine; ctx.fill();
+      ctx.beginPath(); ctx.arc(HA * Un, ny, 0.095, 0, TAU); ctx.fillStyle = C.skin; ctx.fill();
+    }
+    ctx.beginPath(); ctx.ellipse(0, 0, HA + LW, HR + LW, 0, 0, TAU); ctx.fillStyle = C.skinLine; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 0, HA, HR, 0, 0, TAU); ctx.fillStyle = C.skin; ctx.fill();
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(0, 0, HA, HR, 0, 0, TAU); ctx.clip();
+    // cap
+    ctx.beginPath();
+    const N = 30;
+    for (let i = 0; i <= N; i++) {
+      const g = Math.PI * i / N, p = pt(capU(g - th), g);
+      if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+    }
+    ctx.lineTo(HA * 1.3, HR * 1.3); ctx.lineTo(HA * 1.3, -HR * 1.3); ctx.closePath();
+    ctx.fillStyle = C.cap; ctx.fill();
+    ctx.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const g = Math.PI * i / N, p = pt(capU(g - th), g);
+      if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+    }
+    ctx.lineWidth = 0.03; ctx.strokeStyle = C.capLine; ctx.stroke();
+    // cap mark on the side of the cap: its top points to the crown, so the name bar runs along the
+    // cap's bottom edge. It slides round and narrows as the head turns.
+    {
+      const gl = th + Math.PI / 2;
+      if (gl > 0.2 && gl < Math.PI - 0.2) {
+        const sq = Math.sin(gl), S = 0.44;
+        ctx.save(); ctx.globalAlpha = ramp(sq, 0.3, 0.7);
+        ctx.transform(0, -S * sq, -S, 0, HA * 0.62, -HR * 0.76 * Math.cos(gl)); capMark(ctx); ctx.restore();
+      }
+    }
+    // goggle strap
+    const b0 = LENS_B + LENS_RB * 0.8;
+    ctx.beginPath();
+    let pen = false;
+    for (let i = 0; i <= 64; i++) {
+      const beta = b0 + (TAU - 2 * b0) * i / 64;
+      const g = (((beta + th) % TAU) + TAU) % TAU;
+      if (g <= Math.PI) {
+        const U = LENS_U + (0.42 - LENS_U) * (1 - Math.cos(beta)) / 2, p = pt(U, g);
+        if (pen) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+        pen = true;
+      } else pen = false;
+    }
+    ctx.lineWidth = 0.085; ctx.strokeStyle = C.goggle; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+    // bridge over the nose
+    ctx.beginPath();
+    for (let i = 0; i <= 6; i++) {
+      const beta = -LENS_B * 0.45 + LENS_B * 0.9 * i / 6, g = beta + th;
+      if (g < 0 || g > Math.PI) continue;
+      const p = pt(LENS_U, g);
+      if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+    }
+    ctx.lineWidth = 0.05; ctx.stroke();
+    // lenses
+    for (const sgn of [-1, 1]) {
+      let vis = 0;
+      ctx.beginPath();
+      for (let i = 0; i < 28; i++) {
+        const t = TAU * i / 28, U = LENS_U + LENS_RU * Math.cos(t), g = sgn * LENS_B + LENS_RB * Math.sin(t) + th;
+        if (g > 0.02 && g < Math.PI - 0.02) vis++;
+        const p = pt(U, g);
+        if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+      }
+      ctx.closePath();
+      if (vis > 3) {
+        ctx.fillStyle = C.lens; ctx.fill();
+        ctx.lineWidth = 0.065; ctx.strokeStyle = C.goggle; ctx.stroke();
+        // the eye behind the lens
+        let ok = 0;
+        ctx.beginPath();
+        for (let i = 0; i < 16; i++) {
+          const t = TAU * i / 16, U = LENS_U - 0.015 + 0.07 * Math.cos(t), g = sgn * LENS_B + 8 * DEG * Math.sin(t) + th;
+          if (g > 0.05 && g < Math.PI - 0.05) ok++;
+          const p = pt(U, g);
+          if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+        }
+        ctx.closePath();
+        if (ok === 16) { ctx.fillStyle = C.goggle; ctx.fill(); }
+      }
+    }
+    // nose, seen from the front
+    if (cn < 0.5) {
+      const p0 = pt(-0.02, th - 0.02), p1 = pt(-0.20, th + 0.10), p2 = pt(-0.24, th - 0.04);
+      ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.quadraticCurveTo(p1[0], p1[1], p2[0], p2[1]);
+      ctx.globalAlpha = 1 - cn * 2; ctx.lineWidth = 0.035; ctx.strokeStyle = C.skinLine; ctx.lineCap = 'round'; ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    // mouth
+    {
+      const m = P.mouth, e = P.exhale;
+      const Um = -0.44, bm = 17 * DEG * m, rU = 0.03 + 0.03 * e + 0.075 * m, rB = (9 - 4 * e + 1 * m) * DEG;
+      let vis = 0;
+      ctx.beginPath();
+      for (let i = 0; i < 20; i++) {
+        const t = TAU * i / 20, U = Um + rU * Math.cos(t), g = bm + rB * Math.sin(t) + th;
+        if (g > 0 && g < Math.PI) vis++;
+        const p = pt(U, g);
+        if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+      }
+      ctx.closePath();
+      if (vis > 2) { ctx.fillStyle = C.mouth; ctx.fill(); }
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawSwimmer(ctx, P) {
+    drawArm(ctx, P.aF, true);
+    drawLeg(ctx, P.legF, true);
+    // neck
+    const cd = [Math.cos(P.hAng), Math.sin(P.hAng)];
+    chain(ctx, [P.n0, [P.hc[0] - 0.34 * cd[0], P.hc[1] - 0.34 * cd[1]]], [0.21, 0.18], C.skin, C.skinLine, LW);
+    // near leg: skin first, then the suit's thigh is merged into the torso shape
+    const Lg = P.legN, hem = along(Lg[0], Lg[1], 0.58);
+    chain(ctx, Lg, LEG_R, C.skin, C.skinLine, LW);
+    ctx.fillStyle = C.suitLine; capsule(ctx, Lg[0], hem, 0.29 + LW, 0.245 + LW); ctx.fill();
+    drawTorso(ctx, P);
+    ctx.fillStyle = C.suit; capsule(ctx, Lg[0], hem, 0.29, 0.245); ctx.fill();
+    drawHead(ctx, P);
+    drawArm(ctx, P.aN, false);
+  }
+
+  function makeSurface(st, P) {
+    const v = 1 - 0.55 * st.s, L = st.L, b = st.b;
+    const crown = P.hc[0] + HA * Math.cos(P.hAng);
+    return (x) => {
+      const xw = x + st.X;
+      let y = 0.030 * Math.sin(1.7 * xw - 1.9 * st.tau) + 0.018 * Math.sin(3.1 * xw + 2.7 * st.tau + 1.0) + 0.009 * Math.sin(6.3 * xw - 4.1 * st.tau);
+      y *= 1 - 0.65 * G(x, 0.85, 1.1);
+      y += 0.11 * v * (1 - 0.6 * L) * G(x, crown + 0.25, 0.5);
+      y -= (0.06 * v * (1 - L) + 0.16 * b) * G(x, 0.80, 0.62);
+      y += 0.09 * L * G(x, 0.95, 0.5);
+      y += 0.03 * Math.sin(9 * x + 14 * st.tau) * G(x, -5.2, 0.7) * (1 - st.s);
+      return y;
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // Scene render
+  // ------------------------------------------------------------------
+  const VW = 9.5, VCX = -1.45, VCY = -0.80, FLOOR = -3.35;
+  const scenes = [buildScene('bad'), buildScene('good')];
+  const FADE = 0.35;
+  const TOTAL = scenes[0].dur + scenes[1].dur;
+  const starts = [0, scenes[0].dur];
+
+  let cv, ctx, W = 0, H = 0, dpr = 1, FONT = 'sans-serif';
+  let strings = {};
+
+  function locate(tLoop) {
+    tLoop = ((tLoop % TOTAL) + TOTAL) % TOTAL;
+    return tLoop < scenes[0].dur ? { i: 0, S: scenes[0], t: tLoop } : { i: 1, S: scenes[1], t: tLoop - scenes[0].dur };
+  }
+
+  function render(tLoop) {
+    if (!ctx || !W) return;
+    const { i: si, S, t } = locate(tLoop);
+    const st = stateAt(S, t), P = pose(st, S.kind), surf = makeSurface(st, P);
+    let e = 0;
+    if (S.kind === 'good') e = ramp(t, S.tm.zoom, S.tm.zoom + 0.7) * (1 - ramp(t, S.tHold1 - 0.75, S.tHold1 - 0.05));
+    const Z = lerp(1, 2.05, e), cx = lerp(VCX, 0.72, e), cy = lerp(VCY, -0.12, e);
+    const k = (W / VW) * Z;
+    const toS = (x, y) => [W / 2 + (x - cx) * k, H / 2 - (y - cy) * k];
+    const xl = cx - W / 2 / k - 0.3, xr = cx + W / 2 / k + 0.3, yb = cy - H / 2 / k - 0.3, yt = cy + H / 2 / k + 0.3;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    // air
+    let g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#f3f9fd'); g.addColorStop(1, '#dcedf8');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+    ctx.setTransform(k * dpr, 0, 0, -k * dpr, (W / 2 - cx * k) * dpr, (H / 2 + cy * k) * dpr);
+
+    const water = () => {
+      ctx.beginPath(); ctx.moveTo(xl, yb);
+      for (let x = xl; x <= xr; x += 0.05) ctx.lineTo(x, surf(x));
+      ctx.lineTo(xr, surf(xr)); ctx.lineTo(xr, yb); ctx.closePath();
+    };
+    // water behind the swimmer
+    g = ctx.createLinearGradient(0, 0.1, 0, -4.4);
+    g.addColorStop(0, '#9fdef9'); g.addColorStop(0.4, '#62bdec'); g.addColorStop(1, '#3390d6');
+    water(); ctx.fillStyle = g; ctx.fill();
+    // light shafts
+    ctx.save(); water(); ctx.clip();
+    for (let i = 0; i < 5; i++) {
+      const bx = -7 + i * 2.9 + 0.5 * Math.sin(st.tau * 0.5 + i * 1.7) - (st.X * 0.15) % 2.9;
+      ctx.beginPath(); ctx.moveTo(bx, 0.2); ctx.lineTo(bx + 0.55, 0.2); ctx.lineTo(bx - 0.9, -4.2); ctx.lineTo(bx - 1.7, -4.2); ctx.closePath();
+      ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fill();
+    }
+    // pool floor with tile joints that slide past
+    ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(xl, yb, xr - xl, FLOOR - yb);
+    ctx.fillStyle = 'rgba(0,43,84,0.16)';
+    const tile = 1.6, off = st.X % tile;
+    for (let x = Math.floor(xl / tile) * tile - off; x < xr; x += tile) ctx.fillRect(x, yb, 0.05, FLOOR - yb);
+    ctx.fillRect(xl, FLOOR - 0.03, xr - xl, 0.05);
+    // specks in the water, so forward speed can be seen
+    for (let i = 0; i < 16; i++) {
+      const span = 13, px = ((rnd(i * 3.1) * span - st.X) % span + span) % span - 7.3, py = -0.7 - rnd(i * 7.7 + 2) * 2.4;
+      ctx.beginPath(); ctx.arc(px, py, 0.025 + 0.02 * rnd(i + 9), 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fill();
+    }
+    ctx.restore();
+
+    // splashes: where a hand goes in or a foot breaks the surface
+    const burst = (list, x0, n, power, life, gate) => {
+      for (const ev of list) {
+        const age = st.tau - ev.tau;
+        if (age < 0 || age > life) continue;
+        if (gate && !gate(ev)) continue;
+        const drift = st.X - ev.X, base = surf(x0 - drift);
+        const fo = 1 - age / life;
+        ctx.beginPath(); ctx.ellipse(x0 - drift, base + 0.01, 0.25 + 0.5 * age, 0.05 + 0.03 * fo, 0, 0, TAU);
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.7 * fo).toFixed(3) + ')'; ctx.fill();
+        for (let j = 0; j < n; j++) {
+          const q = ev.k * 17 + j * 3.3 + x0;
+          const vx = lerp(-0.9, 1.5, rnd(q)), vy = lerp(1.0, 2.4, rnd(q + 1)) * power;
+          const px = x0 - drift + vx * age, py = base + vy * age - 4.6 * age * age;
+          if (py < base - 0.02) continue;
+          ctx.beginPath(); ctx.arc(px, py, (0.03 + 0.035 * rnd(q + 2)) * (0.5 + 0.5 * fo), 0, TAU);
+          ctx.fillStyle = 'rgba(255,255,255,' + (0.95 * fo).toFixed(3) + ')'; ctx.fill();
+        }
+      }
+    };
+    burst(S.ev.entryF, 2.05, 6, 1 + 0.5 * st.s, 0.45);   // far hand: behind the swimmer
+
+    drawSwimmer(ctx, P);
+
+    // bubbles blown out underwater: a plume that slips back under the chest and fades
+    for (const eB of S.ev.bub) {
+      const age = st.tau - eB.tau;
+      if (age < 0 || age > 0.95) continue;
+      const q = eB.k * 1.37;
+      const back = Math.max(0, (st.X - eB.X) - V0 * 0.22 * (1 - Math.exp(-age / 0.22))) * (0.6 + 0.5 * rnd(q + 4));
+      const bx = 0.62 - back + 0.05 * Math.sin(age * 9 + eB.k);
+      const by = -0.80 - (0.10 + 0.42 * rnd(q + 5)) * (1 - Math.exp(-age / 0.18)) + 0.10 * age + 0.025 * Math.sin(age * 13 + eB.k * 2);
+      const r = (0.035 + 0.05 * rnd(q)) * (0.6 + 0.4 * ramp(age, 0, 0.2));
+      const al = ramp(age, 0, 0.06) * (1 - ramp(age, 0.55, 0.95));
+      ctx.beginPath(); ctx.arc(bx, by, r, 0, TAU);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.42 * al).toFixed(3) + ')'; ctx.fill();
+      ctx.lineWidth = 0.018; ctx.strokeStyle = 'rgba(255,255,255,' + (0.95 * al).toFixed(3) + ')'; ctx.stroke();
+    }
+
+    // water in front of the swimmer tints whatever is under the surface
+    g = ctx.createLinearGradient(0, 0.1, 0, -4.0);
+    g.addColorStop(0, '#dff1fa'); g.addColorStop(1, '#bfe1f5');
+    ctx.globalCompositeOperation = 'multiply';
+    water(); ctx.fillStyle = g; ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    water(); ctx.fillStyle = 'rgba(80,175,235,0.13)'; ctx.fill();
+    // surface line
+    ctx.beginPath();
+    for (let x = xl; x <= xr; x += 0.05) { const y = surf(x); if (x === xl) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    const lwS = Math.max(0.04 * Math.pow(Z, -0.6), 1.6 / k);
+    ctx.lineWidth = lwS * 2.5; ctx.strokeStyle = 'rgba(255,255,255,0.24)'; ctx.stroke();
+    ctx.lineWidth = lwS; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.stroke();
+
+    // splashes on the near side
+    burst(S.ev.entryN, 2.05, 7, 1 + 0.5 * st.s, 0.45);
+    burst(S.ev.kick, -5.0, 3, 0.7, 0.42, (ev) => ev.s < 0.2);
+
+    // ---------------- labels (screen space) ----------------
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const fs = clamp(W / 32, 11, 16);
+    const A = S.kind === 'bad' ? '#b45309' : '#166534';
+    const gap = Math.max(7, fs * 0.6);
+    const vis = (t0, t1) => ramp(t, t0, t0 + 0.3) * (1 - ramp(t, t1 - 0.3, t1));
+    const measure = (text) => {
+      ctx.font = '600 ' + fs + 'px ' + FONT;
+      const lines = text.split('\n'), lh = fs * 1.3, phh = fs * 0.55;
+      const tw = Math.max.apply(null, lines.map((l) => ctx.measureText(l).width));
+      return { lines, lh, phh, w: tw + fs * 1.6, h: lines.length * lh + phh * 2 };
+    };
+    // a label whose top-left corner wants to be at (x, y); it is always kept inside the stage
+    const placed = [];
+    const box = (m, x, y, al) => {
+      x = clamp(x, 6, Math.max(6, W - m.w - 6)); y = clamp(y, 6, Math.max(6, H - m.h - 6));
+      placed.push({ x, y, w: m.w, h: m.h, al });
+      y += (1 - al) * 6;
+      ctx.font = '600 ' + fs + 'px ' + FONT;
+      ctx.globalAlpha = al;
+      ctx.beginPath(); rr(ctx, x, y, m.w, m.h, fs * 0.6);
+      ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,43,84,0.18)'; ctx.stroke();
+      ctx.fillStyle = '#002B54'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+      m.lines.forEach((l, n) => ctx.fillText(l, x + m.w / 2, y + m.phh + m.lh * (n + 0.5)));
+      ctx.globalAlpha = 1;
+      return { x, y, w: m.w, h: m.h };
+    };
+    // line from the nearest edge of a label to a point on the swimmer (screen px)
+    const leader = (bx, p, al) => {
+      const qx = clamp(p[0], bx.x + 10, bx.x + bx.w - 10), qy = clamp(p[1], bx.y, bx.y + bx.h);
+      const ex = p[0] < bx.x ? bx.x : p[0] > bx.x + bx.w ? bx.x + bx.w : qx;
+      ctx.globalAlpha = al;
+      ctx.beginPath(); ctx.moveTo(ex, qy); ctx.lineTo(p[0], p[1]);
+      ctx.lineWidth = 1.6; ctx.strokeStyle = A; ctx.stroke();
+      // a slow ring that draws the eye to the spot being pointed at
+      const u = frac(t / 1.5);
+      ctx.globalAlpha = al * 0.6 * (1 - u);
+      ctx.beginPath(); ctx.arc(p[0], p[1], 4 + 10 * u, 0, TAU); ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.globalAlpha = al;
+      ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.lineWidth = 2; ctx.stroke();
+      ctx.globalAlpha = 1;
+    };
+    const dashed = (a, b, col, al, wpx) => {
+      const p = toS(a[0], a[1]), q = toS(b[0], b[1]);
+      ctx.globalAlpha = al; ctx.setLineDash([7, 6]); ctx.lineWidth = wpx || 2; ctx.strokeStyle = col; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+    };
+    const arrow = (a, b, al, bend) => {
+      const p = toS(a[0], a[1]), q = toS(b[0], b[1]);
+      const mx = (p[0] + q[0]) / 2 + (bend || 0) * (q[1] - p[1]), my = (p[1] + q[1]) / 2 - (bend || 0) * (q[0] - p[0]);
+      ctx.globalAlpha = al; ctx.lineWidth = 2.6; ctx.strokeStyle = A; ctx.fillStyle = A; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(mx, my, q[0], q[1]); ctx.stroke();
+      const an = Math.atan2(q[1] - my, q[0] - mx), hs = 8;
+      ctx.beginPath(); ctx.moveTo(q[0] + hs * 0.5 * Math.cos(an), q[1] + hs * 0.5 * Math.sin(an));
+      ctx.lineTo(q[0] - hs * Math.cos(an - 0.5), q[1] - hs * Math.sin(an - 0.5));
+      ctx.lineTo(q[0] - hs * Math.cos(an + 0.5), q[1] - hs * Math.sin(an + 0.5)); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+    };
+    // lowest screen point of some body parts between two screen x positions
+    const lowestIn = (parts, x0, x1) => {
+      let m = -1e9;
+      for (const [pts, rad] of parts) for (let n = 0; n < pts.length - 1; n++) for (let u = 0; u <= 1.001; u += 0.125) {
+        const q = toS(lerp(pts[n][0], pts[n + 1][0], u), lerp(pts[n][1], pts[n + 1][1], u)), r = lerp(rad[n], rad[n + 1], u) * k;
+        if (q[0] + r >= x0 && q[0] - r <= x1) m = Math.max(m, q[1] + r);
+      }
+      return m;
+    };
+    const hcS = toS(P.hc[0], P.hc[1]);
+    const hex = Math.hypot(HA * Math.cos(P.hAng), HR * Math.sin(P.hAng)) * k, hey = Math.hypot(HA * Math.sin(P.hAng), HR * Math.cos(P.hAng)) * k;
+    const ARM_R = [0.19, 0.155, 0.115, 0.08], ZERO = [0, 0, 0, 0, 0, 0, 0];
+
+    if (S.kind === 'bad') {
+      const a1 = vis(S.tHold0 + 0.15, S.tHold1 + 0.1), a2 = vis(S.tHold0 + 1.0, S.tHold1 + 0.1);
+      if (a2 > 0) {
+        dashed([-6.0, -0.38], [1.0, -0.38], '#ffffff', a2 * 0.95, 2);
+        const ax = Math.min(P.legN[3][0], P.legF[3][0]) - 0.30;
+        arrow([ax, -0.58], [ax, Math.min(P.legN[3][1], P.legF[3][1]) + 0.12], a2, 0);
+        // under the legs; slide right until there is room between the legs and the bottom edge
+        const m = measure(strings.m2 || ''), kn = toS(P.legN[1][0], P.legN[1][1] - 0.22), legs = [[P.legN, LEG_R], [P.legF, LEG_R]];
+        let x = clamp(kn[0] - m.w * 0.45, 6, W - m.w - 6), y = 0;
+        for (let n = 0; n < 40; n++) {
+          y = lowestIn(legs, x - 4, x + m.w + 4) + gap;
+          if (y + m.h <= H - 6 || x >= W - m.w - 6) break;
+          x = Math.min(W - m.w - 6, x + 8);
+        }
+        leader(box(m, x, y, a2), kn, a2);
+      }
+      if (a1 > 0) {
+        arrow([P.hc[0] + 1.02, P.hc[1] - 0.62], [P.hc[0] + 0.86, P.hc[1] + 0.30], a1, -0.25);
+        const m = measure(strings.m1 || '');
+        let x, y;
+        if (hcS[1] - hey - gap - m.h >= 6) { x = hcS[0] - m.w * 0.4; y = hcS[1] - hey - gap - m.h; }       // straight above the head
+        else {                                                                                          // up and to the left, over the lifted arm
+          const armTop = Math.min(toS(P.aN.e[0], P.aN.e[1])[1], toS(P.aN.w[0], P.aN.w[1])[1]) - 0.2 * k;
+          x = hcS[0] - hex - gap - m.w; y = Math.min(armTop - 6 - m.h, hcS[1] - m.h);
+        }
+        leader(box(m, x, y, a1), [hcS[0] - hex * 0.15, hcS[1] - hey * 0.9], a1);
+      }
+    } else {
+      const a0 = vis(0.6, S.tm.zoom - 0.1);
+      if (a0 > 0) { const m = measure(strings.f0 || ''); leader(box(m, 0.72 * W - m.w / 2, 0.84 * H - m.h / 2, a0), toS(0.46, -1.10), a0); }
+      const a1 = vis(S.tHold0 + 0.2, S.tHold1 - 0.7), a2 = vis(S.tHold0 + 1.0, S.tHold1 - 0.7);
+      if (a1 > 0) {
+        const m = measure(strings.f1 || '');
+        leader(box(m, hcS[0] + hex * 0.25, hcS[1] - hey - gap * 2.2 - m.h, a1), [hcS[0] + hex * 0.12, hcS[1] - hey * 0.93], a1);
+      }
+      if (a2 > 0) {
+        const ca = Math.cos(P.hAng), sa = Math.sin(P.hAng), lx = HA * LENS_U, ly = -HR * Math.cos(P.theta - LENS_B) * 0.98;
+        const m = measure(strings.f2 || ''), x = clamp(hcS[0] - hex * 0.35 - m.w, 6, W - m.w - 6);
+        const y = lowestIn([[[P.aF.s, P.aF.e, P.aF.w, P.aF.h], ARM_R], [P.bot, ZERO]], x - 4, x + m.w + 4) + gap * 1.6;
+        leader(box(m, x, y, a2), toS(P.hc[0] + lx * ca - ly * sa, P.hc[1] + lx * sa + ly * ca), a2);
+      }
+      const a3 = pulse(st.ph, 2.42, 2.50, 2.98, 3.06);
+      if (a3 > 0) {
+        dashed([-5.5, -0.37], [1.5, -0.37], '#ffffff', a3 * 0.95, 2);
+        const m = measure(strings.f3 || '');
+        leader(box(m, 0.34 * W - m.w / 2, 0.80 * H - m.h / 2, a3), toS(-2.0, -0.78), a3);
+      }
+    }
+
+    // part chip
+    {
+      const al = ramp(t, 0.05, 0.4) * (1 - ramp(t, S.dur - 0.35, S.dur - 0.05));
+      const txt = (si === 0 ? strings.ch1 : strings.ch2) || '';
+      ctx.font = '700 ' + fs + 'px ' + FONT;
+      const tw = ctx.measureText(txt).width, hh = fs * 2.0, full = tw + fs * 2.9, x = fs * 0.7, y = fs * 0.7;
+      // the words give way (down to just the icon) on a narrow stage or where a label needs the space
+      let room = W < 440 ? 0 : 1;
+      for (const b of placed) if (b.x < x + full + 8 && b.y < y + hh + 6) room = Math.min(room, 1 - b.al);
+      const ww = lerp(hh, full, room);
+      ctx.globalAlpha = al;
+      ctx.beginPath(); rr(ctx, x, y, ww, hh, hh / 2); ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,43,84,0.18)'; ctx.stroke();
+      const cxi = x + hh / 2, cyi = y + hh / 2, ri = hh * 0.30;
+      ctx.beginPath(); ctx.arc(cxi, cyi, ri, 0, TAU); ctx.fillStyle = A; ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.6, fs * 0.14); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      if (si === 0) { ctx.moveTo(cxi, cyi - ri * 0.5); ctx.lineTo(cxi, cyi + ri * 0.08); ctx.moveTo(cxi, cyi + ri * 0.5); ctx.lineTo(cxi, cyi + ri * 0.52); }
+      else { ctx.moveTo(cxi - ri * 0.45, cyi + ri * 0.02); ctx.lineTo(cxi - ri * 0.1, cyi + ri * 0.38); ctx.lineTo(cxi + ri * 0.48, cyi - ri * 0.34); }
+      ctx.stroke();
+      if (room > 0.02) {
+        ctx.save(); ctx.beginPath(); ctx.rect(x, y, ww - fs * 0.5, hh); ctx.clip();
+        ctx.globalAlpha = al * room; ctx.fillStyle = '#002B54'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(txt, x + hh * 0.92, cyi + 0.5);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // soft fade between the two parts
+    const fd = Math.max(1 - ramp(t, 0, FADE), ramp(t, S.dur - FADE, S.dur));
+    if (fd > 0) { ctx.fillStyle = 'rgba(232,243,250,' + fd.toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+  }
+
+  function rr(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+  }
+
+  function captionKey(tLoop) {
+    const { S, t } = locate(tLoop);
+    const n = t < S.tm.cue ? 1 : t < S.tHold1 + 0.2 ? 2 : 3;
+    return (S.kind === 'bad' ? 'capB' : 'capG') + n;
+  }
+
+  window.SwimAnim = {
+    TOTAL, starts, scenes,
+    attach(canvas) { cv = canvas; ctx = cv.getContext('2d'); FONT = getComputedStyle(document.body).fontFamily || 'sans-serif'; this.resize(); },
+    resize() {
+      if (!cv) return;
+      const r = cv.getBoundingClientRect();
+      W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
+      dpr = Math.min(3, window.devicePixelRatio || 1);
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    },
+    setStrings(s) { strings = s || {}; },
+    render, locate, captionKey,
+    debug: { pose, stateAt, ARM },
+  };
+})();
+
+  },
+  side: function () {
+(() => {
+  'use strict';
+  // ------------------------------------------------------------------
+  // Freestyle side breathing: a code-drawn side view of one swimmer.
+  // Scene 1 shows the habit (head lifts, hips sink). Scene 2 shows the fix
+  // (head turns with the body, one goggle stays in the water).
+  // Units: 1 = one head length. x points the way the swimmer goes, y is up,
+  // y = 0 is the still water surface.
+  // ------------------------------------------------------------------
+  const TAU = Math.PI * 2, DEG = Math.PI / 180;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ss = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const ramp = (x, a, b) => ss((x - a) / (b - a));
+  const pulse = (x, a, b, c, d) => ramp(x, a, b) * (1 - ramp(x, c, d));
+  const frac = (x) => x - Math.floor(x);
+  const rnd = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const G = (x, c, w) => Math.exp(-((x - c) / w) * ((x - c) / w));
+
+  // Smooth closed loop through keyframes [phase, v1, v2, ...].
+  function loopSpline(keys) {
+    const n = keys.length, dim = keys[0].length - 1;
+    const tt = (i) => keys[((i % n) + n) % n][0] + Math.floor(i / n);
+    const pv = (i, d) => keys[((i % n) + n) % n][d + 1];
+    const m = [];
+    for (let i = 0; i < n; i++) {
+      const row = [];
+      for (let d = 0; d < dim; d++) row.push((pv(i + 1, d) - pv(i - 1, d)) / (tt(i + 1) - tt(i - 1)));
+      m.push(row);
+    }
+    return (ph) => {
+      ph = frac(ph);
+      let i = -1;
+      for (let j = 0; j < n; j++) if (keys[j][0] <= ph) i = j;
+      const i0 = i === -1 ? n - 1 : i, i1 = (i0 + 1) % n;
+      const t0 = i === -1 ? keys[n - 1][0] - 1 : keys[i0][0];
+      const t1 = i === -1 ? keys[0][0] : i0 === n - 1 ? keys[0][0] + 1 : keys[i1][0];
+      const h = t1 - t0, u = (ph - t0) / h, u2 = u * u, u3 = u2 * u;
+      const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+      const out = new Array(dim);
+      for (let d = 0; d < dim; d++) {
+        out[d] = h00 * keys[i0][d + 1] + h10 * h * m[i0][d] + h01 * keys[i1][d + 1] + h11 * h * m[i1][d];
+      }
+      return out;
+    };
+  }
+
+  // One arm cycle. Positions are measured from the shoulder joint.
+  // phase 0 = hand enters the water. [phase, elbowX, elbowY, wristX, wristY, handTilt]
+  const ARM = loopSpline([
+    [0.00, 0.86, 0.58, 1.74, 0.34, -8],
+    [0.10, 1.10, 0.02, 2.10, -0.06, 0],
+    [0.22, 1.09, -0.04, 2.08, -0.16, 0],
+    [0.32, 1.00, -0.14, 1.76, -0.66, -8],
+    [0.42, 0.45, -0.42, 0.40, -1.36, -5],
+    [0.52, -0.15, -0.40, -0.45, -1.16, 5],
+    [0.60, -0.72, -0.12, -1.35, -0.64, 8],
+    [0.66, -1.02, 0.26, -1.80, 0.02, 0],
+    [0.71, -0.92, 0.58, -1.58, 0.22, -15],
+    [0.76, -0.68, 0.76, -1.05, 0.34, -20],
+    [0.81, -0.38, 0.80, -0.30, 0.34, -5],
+    [0.86, -0.02, 0.80, 0.42, 0.40, 6],
+    [0.91, 0.38, 0.78, 1.00, 0.50, 2],
+    [0.96, 0.70, 0.70, 1.48, 0.48, -5],
+  ]);
+  const UPPER = 1.12, FORE = 1.02, HAND = 0.46;
+
+  // ------------------------------------------------------------------
+  // Timeline: each scene is stepped once at load, so any moment can be
+  // drawn directly (needed for pause, jumping between parts, and freezes).
+  // ------------------------------------------------------------------
+  const TC = 2.3;          // seconds for one full arm cycle
+  const DT = 1 / 120;
+  const PH0 = 0.45;        // arm phase at the start of a scene
+  const V0 = 3.1;          // forward speed, head lengths per second
+
+  // ------------------------------------------------------------------
+  // Topics. Each one is two scenes ("bad" = the habit, "good" = the fix)
+  // described by small functions of the stroke phase.
+  // ------------------------------------------------------------------
+  const ease = (u) => lerp(u, ss(u), 0.85);
+  const BASE = {
+    lift: () => 0,                         // 0..1 head lifts forward
+    turn: () => 0,                         // 0..1 head turns to the side to breathe
+    sink: (ph, L) => L,                    // 0..1 how far the hips and legs drop
+    arms: (ph) => [ph, ph + 0.5],          // stroke phase of the near and far arm
+    armPose: null,                         // fixed arm shape (holding a kickboard)
+    press: 1, rollAmp: 1,
+    tempo: 1,                              // how fast the stroke phase runs
+    roll: (ph) => Math.sin(TAU * (ph - 0.45)),
+    kickFreq: 3,
+    kick: (s) => ({ At: 8.5 - 2.5 * s, bias: 4 + 10 * s, F: 12 + 4 * s, flick: -6, hook: 0 }),
+    speed: (s) => 1 - 0.55 * s,
+    bubbles: false, board: false, zoom: null,
+    splash: { x: -5.0, n: 3, power: 0.7, calmOnly: true },
+  };
+  // one arm at a time: it does a whole stroke in `span` of the cycle, then waits at `rest`
+  const oneAtATime = (rest, span, lead) => (ph) => [rest + ease(clamp(frac(ph + lead) / span, 0, 1)), rest + ease(clamp(frac(ph + lead + 0.5) / span, 0, 1))];
+  const rollFromArms = (arms) => (ph) => { const a = arms(ph); const f = (x) => Math.sin(TAU * (x - 0.45)) * pulse(frac(x), 0.5, 0.66, 0.92, 1.0); return f(a[0]) - f(a[1]); };
+  const BOARD_ARM = [1.02, 0.17, 1.96, 0.27, -6];
+
+  const badArms = oneAtATime(0.62, 0.44, 0), goodArms = oneAtATime(0.15, 0.56, 0.03);
+  const TOPICS = {
+    head: {
+      bad: { script: { pre: [1.30, 0.6], freezePh: 1.72, hold: 3.6, endPh: 3.30, slow: null, marks: { cue: 0.80 } },
+        lift: (ph) => 0.60 * ramp(ph, 0.80, 1.20), sink: (ph, L) => 1.35 * L, press: 0.45 },
+      good: { script: { pre: [1.40, 0.5], freezePh: 1.70, hold: 4.0, endPh: 3.30, slow: [2.36, 3.0, 0.6], marks: { zoom: 1.30, cue: 1.30 } },
+        bubbles: true, zoom: { Z: 1.6, cx: 0.30, cy: -0.62 } },
+    },
+    kick: {
+      bad: { script: { pre: [1.62, 0.45], freezePh: 1.9125, hold: 3.8, endPh: 3.40, slow: null, marks: { zoom: 1.45, cue: 0.85 } },
+        arms: () => [0.15, 0.15], armPose: BOARD_ARM, rollAmp: 0, board: true, kickFreq: 2,
+        kick: () => ({ At: 14, bias: 15, F: 70, flick: 0, hook: 40 }), sink: () => 0.30, speed: () => 0.36,
+        splash: { x: -4.35, n: 8, power: 1.5, calmOnly: false }, zoom: { Z: 1.3, cx: -2.6, cy: -0.72 } },
+      good: { script: { pre: [1.50, 0.45], freezePh: 1.7182, hold: 4.0, endPh: 3.30, slow: [2.30, 3.0, 0.5], marks: { zoom: 1.25, cue: 1.25 } },
+        arms: () => [0.15, 0.15], armPose: BOARD_ARM, rollAmp: 0, board: true, bubbles: true,
+        kick: () => ({ At: 9.5, bias: 6.5, F: 13, flick: -7, hook: 0 }), zoom: { Z: 1.5, cx: -2.9, cy: -0.45 } },
+    },
+    arms: {
+      bad: { script: { pre: [1.36, 0.7], freezePh: 1.47, hold: 3.8, endPh: 2.52, slow: null, marks: { cue: 0.95 } },
+        tempo: 0.6, kickFreq: 5, arms: badArms, roll: rollFromArms(badArms), rollAmp: 0.4,
+        lift: (ph) => (ph < 0.9 ? 0 : pulse(badArms(ph)[0], 0.74, 0.92, 1.10, 1.32)), sink: (ph, L) => 0.34 + 0.6 * L,
+        speed: (s) => 0.72 * (1 - 0.55 * s), press: 0 },
+      good: { script: { pre: [1.12, 0.6], freezePh: 1.284, hold: 4.0, endPh: 2.78, slow: [2.02, 2.62, 0.7], marks: { cue: 1.0 } },
+        tempo: 0.7, kickFreq: 4.3, arms: goodArms, roll: rollFromArms(goodArms), rollAmp: 0.85, bubbles: true,
+        turn: (ph) => (ph >= 1 && ph < 3 ? pulse(goodArms(ph)[0], 0.50, 0.66, 0.82, 0.99) : 0) },
+    },
+  };
+  const TOPIC_NAME = window.SWIM_TOPIC && TOPICS[window.SWIM_TOPIC] ? window.SWIM_TOPIC : 'head';
+  const mk = (kind) => Object.assign({ kind }, BASE, TOPICS[TOPIC_NAME][kind]);
+
+  function buildScene(cfg) {
+    const kind = cfg.kind, sc = cfg.script;
+    const tau = [], phA = [], sA = [], XA = [];
+    const ev = { entryN: [], entryF: [], kick: [], bub: [] };
+    let t = 0, ta = 0, ph = PH0, s = clamp(cfg.sink(PH0, cfg.lift(PH0)), 0, 1), X = 0, mode = 0, holdT = 0, upT = 0, tHold0 = -1, tHold1 = -1, lastBub = -1;
+    const tm = {};
+    const DEC = 0.045;        // phase over which the motion eases to a stop
+    for (let i = 0; i < 120 * 45; i++) {
+      tau.push(ta); phA.push(ph); sA.push(s); XA.push(X);
+      if (ph >= sc.endPh) break;
+      let rate = 1;
+      for (const name in sc.marks) if (!(name in tm) && ph >= sc.marks[name]) tm[name] = t;
+      if (mode === 0) {
+        const pre = lerp(1, sc.pre[1], ramp(ph, sc.pre[0], sc.pre[0] + 0.06));
+        if (ph >= sc.freezePh) { mode = 1; holdT = 0; tHold0 = t; rate = 0; }
+        else if (ph > sc.freezePh - DEC) rate = lerp(pre, 0.10, ss((ph - (sc.freezePh - DEC)) / DEC));
+        else rate = pre;
+      } else if (mode === 1) {
+        rate = 0; holdT += DT;
+        if (holdT >= sc.hold) { mode = 2; upT = 0; tHold1 = t; }
+      } else if (mode === 2) {
+        upT += DT; rate = lerp(0.10, 1, ss(upT / 0.45));
+        if (upT >= 0.45) mode = 3;
+      }
+      if (mode === 3 && sc.slow) rate *= 1 - (1 - sc.slow[2]) * pulse(ph, sc.slow[0], sc.slow[0] + 0.1, sc.slow[1] - 0.1, sc.slow[1]);
+      const dta = DT * rate, ph2 = ph + dta * cfg.tempo / TC;
+      const a = cfg.arms(ph), a2 = cfg.arms(ph2);
+      if (Math.floor(a2[0]) > Math.floor(a[0])) ev.entryN.push({ tau: ta, X, s, k: ev.entryN.length });
+      if (Math.floor(a2[1]) > Math.floor(a[1])) ev.entryF.push({ tau: ta, X, s, k: ev.entryF.length });
+      const kp = cfg.kickFreq * ph + 0.6 / TAU, kp2 = cfg.kickFreq * ph2 + 0.6 / TAU;
+      if (Math.floor(kp2 + 0.25) > Math.floor(kp + 0.25)) ev.kick.push({ tau: ta, X, s, k: ev.kick.length, far: 0 });
+      if (Math.floor(kp2 + 0.75) > Math.floor(kp + 0.75)) ev.kick.push({ tau: ta, X, s, k: ev.kick.length, far: 1 });
+      const L = cfg.lift(ph), tgt = clamp(cfg.sink(ph, L), 0, 1);
+      const tc = tgt > s ? 0.26 : 0.85;
+      s += (tgt - s) * (1 - Math.exp(-dta / tc));
+      X += V0 * cfg.speed(s) * dta;
+      if (cfg.bubbles && dta > 0 && cfg.turn(ph) < 0.12 && L < 0.1 && ta - lastBub >= 0.07) { ev.bub.push({ tau: ta, X, k: ev.bub.length }); lastBub = ta; }
+      ta += dta; ph = ph2; t += DT;
+    }
+    return { kind, cfg, sc, n: tau.length, dur: (tau.length - 1) * DT, tau, ph: phA, s: sA, X: XA, ev, tHold0, tHold1, tm };
+  }
+
+  function stateAt(S, t) {
+    const f = clamp(t / DT, 0, S.n - 1), i = Math.floor(f), j = Math.min(S.n - 1, i + 1), u = f - i;
+    const ph = lerp(S.ph[i], S.ph[j], u), a = S.cfg.arms(ph);
+    return { ph, tau: lerp(S.tau[i], S.tau[j], u), s: lerp(S.s[i], S.s[j], u), X: lerp(S.X[i], S.X[j], u), L: S.cfg.lift(ph), b: S.cfg.turn(ph), aN: a[0], aF: a[1] };
+  }
+
+  // ------------------------------------------------------------------
+  // Pose: where every joint is for a given moment.
+  // ------------------------------------------------------------------
+  function pose(st, cfg) {
+    const ph = st.ph, s = st.s, L = st.L, b = st.b;
+    const roll = (40 + 6 * b) * DEG * cfg.rollAmp * cfg.roll(ph) * (1 - 0.55 * s);
+    const pitch = 17 * DEG * s;
+    const rise = 0.08 * L;
+    const cp = Math.cos(pitch), sp = Math.sin(pitch), PX = -0.55, PY = -0.36;
+    const B = (x, y) => [PX + (x - PX) * cp - (y - PY) * sp, PY + rise + (x - PX) * sp + (y - PY) * cp];
+    const sr = Math.sin(roll);
+
+    const sN = B(0.05, -0.34 + 0.42 * sr), sF = B(0.05, -0.34 - 0.42 * sr);
+    const arm = (S, phase, press) => {
+      const k = cfg.armPose || ARM(phase);
+      let ex = k[0], ey = k[1], wx = k[2], wy = k[3];
+      if (press > 0) { ey -= 0.30 * press; wy -= 0.80 * press; wx -= 0.22 * press; }
+      let ul = Math.hypot(ex, ey);
+      if (ul > UPPER) { ex *= UPPER / ul; ey *= UPPER / ul; }
+      let fx = wx - ex, fy = wy - ey; const fl = Math.hypot(fx, fy);
+      if (fl > FORE) { fx *= FORE / fl; fy *= FORE / fl; }
+      const e = [S[0] + ex, S[1] + ey], w = [e[0] + fx, e[1] + fy];
+      const fa = Math.atan2(fy, fx) + k[4] * DEG, hl = HAND * clamp(Math.hypot(fx, fy) / FORE + 0.12, 0.55, 1);
+      return { s: S, e, w, h: [w[0] + hl * Math.cos(fa), w[1] + hl * Math.sin(fa)] };
+    };
+    const press = cfg.press * L * pulse(frac(st.aF), 0.02, 0.12, 0.36, 0.48);
+    const aN = arm(sN, st.aN, 0), aF = arm(sF, st.aF, press);
+
+    const K = cfg.kick(s);
+    const kick = (hip, psi) => {
+      const At = K.At * DEG, bias = K.bias * DEG, F = K.F * DEG;
+      const a1 = bias + At * Math.sin(psi);
+      const a2 = a1 - F * Math.pow(Math.max(0, Math.cos(psi + 0.5)), 1.4);
+      const a3 = a2 + K.flick * DEG * Math.cos(psi) + K.hook * DEG;
+      const kx = hip[0] - 1.45 * Math.cos(a1), ky = hip[1] - 1.45 * Math.sin(a1);
+      const ax = kx - 1.40 * Math.cos(a2), ay = ky - 1.40 * Math.sin(a2);
+      const tx = ax - 0.62 * Math.cos(a3), ty = ay - 0.62 * Math.sin(a3);
+      return [B(hip[0], hip[1]), B(kx, ky), B(ax, ay), B(tx, ty)];
+    };
+    const hr = Math.sin(roll * 0.5), psi = TAU * cfg.kickFreq * ph + 0.6;
+    const legN = kick([-2.05, -0.38 + 0.10 * hr], psi), legF = kick([-2.05, -0.38 - 0.10 * hr], psi + Math.PI);
+
+    const ST = [[0.26, 0.44, 0.90], [0.08, 0.70, 1.30], [-0.50, 0.74, 1.22], [-1.05, 0.62, 0.98], [-1.70, 0.66, 1.06], [-2.18, 0.56, 0.90], [-2.40, 0.30, 0.50]];
+    const top = [], bot = [], stripe = [];
+    for (const [x, d, w] of ST) {
+      const t = clamp((0.08 - x) / 2.26, 0, 1), r = lerp(roll, roll * 0.5, t);
+      const h = 0.5 * Math.sqrt(d * d * Math.cos(r) * Math.cos(r) + w * w * Math.sin(r) * Math.sin(r));
+      const yc = lerp(-0.34, -0.38, t);
+      top.push(B(x, yc + h)); bot.push(B(x, yc - h)); stripe.push(B(x, yc + 0.46 * w * Math.sin(r)));
+    }
+
+    const theta = 18 * DEG * L + 85 * DEG * b;
+    const hp = 60 * DEG * L;
+    const n0 = B(0.14, -0.30), na = pitch + 0.55 * hp;
+    const hc = [n0[0] + 0.78 * Math.cos(na), n0[1] + 0.78 * Math.sin(na) + 0.04 + 0.10 * Math.sin(85 * DEG * b)];
+    const hAng = pitch + hp;
+    const mouth = Math.max(ramp(L, 0.82, 1), ramp(b, 0.85, 1));
+    const exhale = cfg.bubbles ? (1 - ramp(b, 0.05, 0.2)) * (1 - ramp(L, 0.05, 0.2)) : 0;
+    return { aN, aF, legN, legF, top, bot, stripe, n0, hc, hAng, theta, mouth, exhale, roll, pitch, B, board: cfg.board };
+  }
+
+  // ------------------------------------------------------------------
+  // Drawing
+  // ------------------------------------------------------------------
+  const C = {
+    skin: '#f1c39e', skinLine: '#b3764f', skinFar: '#d8a781', skinFarLine: '#a56d49',
+    suit: '#002B54', suitFar: '#00203f', suitLine: '#00152b', stripe: '#8cc4ec',
+    cap: '#ffffff', capLine: '#8097b1', goggle: '#0b1f40', lens: '#a8dcf6', mouth: '#7a3526',
+  };
+
+  function capsule(ctx, a, b, r1, r2) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1e-6;
+    const ang = Math.atan2(dy, dx), be = Math.acos(clamp((r1 - r2) / d, -1, 1));
+    ctx.beginPath();
+    ctx.arc(a[0], a[1], r1, ang + be, ang + TAU - be, false);
+    ctx.arc(b[0], b[1], r2, ang - be, ang + be, false);
+    ctx.closePath();
+  }
+  // A chain of tapered segments with one outline around the whole limb.
+  function chain(ctx, pts, rad, fill, line, lw) {
+    ctx.fillStyle = line;
+    for (let i = 0; i < pts.length - 1; i++) { capsule(ctx, pts[i], pts[i + 1], rad[i] + lw, rad[i + 1] + lw); ctx.fill(); }
+    ctx.fillStyle = fill;
+    for (let i = 0; i < pts.length - 1; i++) { capsule(ctx, pts[i], pts[i + 1], rad[i], rad[i + 1]); ctx.fill(); }
+  }
+  const along = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+  const LW = 0.03;
+
+  function drawArm(ctx, A, far) {
+    const skin = far ? C.skinFar : C.skin, line = far ? C.skinFarLine : C.skinLine;
+    chain(ctx, [A.s, A.e, A.w, A.h], [0.19, 0.155, 0.115, 0.08], skin, line, LW);
+    // When the elbow folds, the two halves overlap: outline the half nearer the viewer so the bend reads.
+    const ux = A.s[0] - A.e[0], uy = A.s[1] - A.e[1], fx = A.w[0] - A.e[0], fy = A.w[1] - A.e[1];
+    const fold = ramp((ux * fx + uy * fy) / ((Math.hypot(ux, uy) || 1e-6) * (Math.hypot(fx, fy) || 1e-6)), 0.05, 0.6);
+    if (fold > 0.01) {
+      const pts = far ? [A.s, A.e] : [A.e, A.w, A.h], rad = far ? [0.19, 0.155] : [0.155, 0.115, 0.08];
+      ctx.globalAlpha = fold; ctx.fillStyle = line;
+      for (let i = 0; i < pts.length - 1; i++) { capsule(ctx, pts[i], pts[i + 1], rad[i] + LW, rad[i + 1] + LW); ctx.fill(); }
+      ctx.globalAlpha = 1; ctx.fillStyle = skin;
+      for (let i = 0; i < pts.length - 1; i++) { capsule(ctx, pts[i], pts[i + 1], rad[i], rad[i + 1]); ctx.fill(); }
+    }
+    chain(ctx, [A.s, along(A.s, A.e, 0.42)], [0.215, 0.19], far ? C.suitFar : C.suit, C.suitLine, LW);
+  }
+  const LEG_R = [0.27, 0.205, 0.14, 0.075];
+  function drawLeg(ctx, Lg, far) {
+    chain(ctx, Lg, LEG_R, far ? C.skinFar : C.skin, far ? C.skinFarLine : C.skinLine, LW);
+    chain(ctx, [Lg[0], along(Lg[0], Lg[1], 0.58)], [0.29, 0.245], far ? C.suitFar : C.suit, C.suitLine, LW);
+  }
+  function smoothClosed(ctx, pts) {
+    const n = pts.length;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[i], p1 = pts[(i + 1) % n];
+      const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2;
+      if (i === 0) ctx.moveTo(mx, my);
+      const p2 = pts[(i + 2) % n];
+      ctx.quadraticCurveTo(p1[0], p1[1], (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2);
+    }
+    ctx.closePath();
+  }
+  function drawTorso(ctx, P) {
+    const ring = P.top.concat(P.bot.slice().reverse());
+    smoothClosed(ctx, ring);
+    ctx.fillStyle = C.suit; ctx.fill();
+    ctx.lineWidth = LW * 2; ctx.strokeStyle = C.suitLine; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.save(); smoothClosed(ctx, ring); ctx.clip();
+    ctx.beginPath();
+    for (let i = 1; i < P.stripe.length - 2; i++) { const p = P.stripe[i]; if (i === 1) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); }
+    ctx.lineWidth = 0.07; ctx.strokeStyle = C.stripe; ctx.lineCap = 'round'; ctx.stroke();
+    ctx.restore();
+  }
+
+  // Head: an egg with the face features placed on its surface, so turning
+  // the head slides the goggles and mouth round to face the viewer.
+  const HA = 0.64, HR = 0.55, CAP0 = 33.5 * DEG, CAPD = -0.06;
+  const LENS_B = 34 * DEG, LENS_RB = 25 * DEG, LENS_U = 0.16, LENS_RU = 0.22;
+  const capU = (beta) => {
+    const q = Math.sin(CAP0) * Math.cos(beta), A = Math.hypot(Math.cos(CAP0), q);
+    return Math.sin(Math.atan2(q, Math.cos(CAP0)) + Math.asin(clamp(CAPD / A, -1, 1)));
+  };
+  // Simple cap mark, drawn in a 1-wide box with y pointing down: three crescents for the dolphin
+  // (navy, grey, light blue) and a light blue bar where the team name sits.
+  function crescent(c, cx, cy, R, dir, half, thick) {
+    const t = ((R - thick) * (R - thick) - R * R) / (2 * (R - thick - R * Math.cos(half))), r2 = R - thick - t;
+    const a = Math.atan2(R * Math.sin(half), R * Math.cos(half) - t);
+    c.beginPath(); c.arc(cx, cy, R, dir - half, dir + half);
+    c.arc(cx + t * Math.cos(dir), cy + t * Math.sin(dir), r2, dir + a, dir - a, true); c.closePath(); c.fill();
+  }
+  function capMark(c) {
+    c.fillStyle = '#002B54'; crescent(c, -0.03, 0.02, 0.43, -2.25, 2.05, 0.10);
+    c.fillStyle = '#7fd3f5'; crescent(c, 0.00, -0.07, 0.41, 1.55, 1.05, 0.085);
+    c.fillStyle = '#566168'; crescent(c, 0.00, 0.03, 0.30, -1.80, 1.80, 0.15);
+    c.fillStyle = '#7fd3f5'; c.beginPath(); c.moveTo(-0.08, 0.12); c.lineTo(0.47, 0.12); c.arc(0.47, 0.19, 0.07, -Math.PI / 2, Math.PI / 2); c.lineTo(-0.08, 0.26); c.arc(-0.08, 0.19, 0.07, Math.PI / 2, -Math.PI / 2); c.closePath();
+    c.lineWidth = 0.05; c.strokeStyle = '#ffffff'; c.stroke(); c.fill();
+  }
+  function drawHead(ctx, P) {
+    const th = P.theta;
+    ctx.save();
+    ctx.translate(P.hc[0], P.hc[1]); ctx.rotate(P.hAng);
+    const pt = (U, g) => [HA * U, -HR * Math.sqrt(Math.max(0, 1 - U * U)) * Math.cos(clamp(g, 0, Math.PI))];
+    // nose (shows in profile, hidden when the face turns to the viewer)
+    const cn = Math.cos(th);
+    if (cn > 0.12) {
+      const Un = -0.1, ny = -(HR * Math.sqrt(1 - Un * Un) + 0.055) * cn;
+      ctx.beginPath(); ctx.arc(HA * Un, ny, 0.095 + LW, 0, TAU); ctx.fillStyle = C.skinLine; ctx.fill();
+      ctx.beginPath(); ctx.arc(HA * Un, ny, 0.095, 0, TAU); ctx.fillStyle = C.skin; ctx.fill();
+    }
+    ctx.beginPath(); ctx.ellipse(0, 0, HA + LW, HR + LW, 0, 0, TAU); ctx.fillStyle = C.skinLine; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 0, HA, HR, 0, 0, TAU); ctx.fillStyle = C.skin; ctx.fill();
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(0, 0, HA, HR, 0, 0, TAU); ctx.clip();
+    // cap
+    ctx.beginPath();
+    const N = 30;
+    for (let i = 0; i <= N; i++) {
+      const g = Math.PI * i / N, p = pt(capU(g - th), g);
+      if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+    }
+    ctx.lineTo(HA * 1.3, HR * 1.3); ctx.lineTo(HA * 1.3, -HR * 1.3); ctx.closePath();
+    ctx.fillStyle = C.cap; ctx.fill();
+    ctx.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const g = Math.PI * i / N, p = pt(capU(g - th), g);
+      if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+    }
+    ctx.lineWidth = 0.03; ctx.strokeStyle = C.capLine; ctx.stroke();
+    // cap mark on the side of the cap: its top points to the crown, so the name bar runs along the
+    // cap's bottom edge. It slides round and narrows as the head turns.
+    {
+      const gl = th + Math.PI / 2;
+      if (gl > 0.2 && gl < Math.PI - 0.2) {
+        const sq = Math.sin(gl), S = 0.44;
+        ctx.save(); ctx.globalAlpha = ramp(sq, 0.3, 0.7);
+        ctx.transform(0, -S * sq, -S, 0, HA * 0.62, -HR * 0.76 * Math.cos(gl)); capMark(ctx); ctx.restore();
+      }
+    }
+    // goggle strap
+    const b0 = LENS_B + LENS_RB * 0.8;
+    ctx.beginPath();
+    let pen = false;
+    for (let i = 0; i <= 64; i++) {
+      const beta = b0 + (TAU - 2 * b0) * i / 64;
+      const g = (((beta + th) % TAU) + TAU) % TAU;
+      if (g <= Math.PI) {
+        const U = LENS_U + (0.42 - LENS_U) * (1 - Math.cos(beta)) / 2, p = pt(U, g);
+        if (pen) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+        pen = true;
+      } else pen = false;
+    }
+    ctx.lineWidth = 0.085; ctx.strokeStyle = C.goggle; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+    // bridge over the nose
+    ctx.beginPath();
+    for (let i = 0; i <= 6; i++) {
+      const beta = -LENS_B * 0.45 + LENS_B * 0.9 * i / 6, g = beta + th;
+      if (g < 0 || g > Math.PI) continue;
+      const p = pt(LENS_U, g);
+      if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+    }
+    ctx.lineWidth = 0.05; ctx.stroke();
+    // lenses
+    for (const sgn of [-1, 1]) {
+      let vis = 0;
+      ctx.beginPath();
+      for (let i = 0; i < 28; i++) {
+        const t = TAU * i / 28, U = LENS_U + LENS_RU * Math.cos(t), g = sgn * LENS_B + LENS_RB * Math.sin(t) + th;
+        if (g > 0.02 && g < Math.PI - 0.02) vis++;
+        const p = pt(U, g);
+        if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+      }
+      ctx.closePath();
+      if (vis > 3) {
+        ctx.fillStyle = C.lens; ctx.fill();
+        ctx.lineWidth = 0.065; ctx.strokeStyle = C.goggle; ctx.stroke();
+        // the eye behind the lens
+        let ok = 0;
+        ctx.beginPath();
+        for (let i = 0; i < 16; i++) {
+          const t = TAU * i / 16, U = LENS_U - 0.015 + 0.07 * Math.cos(t), g = sgn * LENS_B + 8 * DEG * Math.sin(t) + th;
+          if (g > 0.05 && g < Math.PI - 0.05) ok++;
+          const p = pt(U, g);
+          if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+        }
+        ctx.closePath();
+        if (ok === 16) { ctx.fillStyle = C.goggle; ctx.fill(); }
+      }
+    }
+    // nose, seen from the front
+    if (cn < 0.5) {
+      const p0 = pt(-0.02, th - 0.02), p1 = pt(-0.20, th + 0.10), p2 = pt(-0.24, th - 0.04);
+      ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.quadraticCurveTo(p1[0], p1[1], p2[0], p2[1]);
+      ctx.globalAlpha = 1 - cn * 2; ctx.lineWidth = 0.035; ctx.strokeStyle = C.skinLine; ctx.lineCap = 'round'; ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    // mouth
+    {
+      const m = P.mouth, e = P.exhale;
+      const Um = -0.44, bm = 17 * DEG * m, rU = 0.03 + 0.03 * e + 0.075 * m, rB = (9 - 4 * e + 1 * m) * DEG;
+      let vis = 0;
+      ctx.beginPath();
+      for (let i = 0; i < 20; i++) {
+        const t = TAU * i / 20, U = Um + rU * Math.cos(t), g = bm + rB * Math.sin(t) + th;
+        if (g > 0 && g < Math.PI) vis++;
+        const p = pt(U, g);
+        if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+      }
+      ctx.closePath();
+      if (vis > 2) { ctx.fillStyle = C.mouth; ctx.fill(); }
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawSwimmer(ctx, P) {
+    drawArm(ctx, P.aF, true);
+    drawLeg(ctx, P.legF, true);
+    // neck
+    const cd = [Math.cos(P.hAng), Math.sin(P.hAng)];
+    chain(ctx, [P.n0, [P.hc[0] - 0.34 * cd[0], P.hc[1] - 0.34 * cd[1]]], [0.21, 0.18], C.skin, C.skinLine, LW);
+    // near leg: skin first, then the suit's thigh is merged into the torso shape
+    const Lg = P.legN, hem = along(Lg[0], Lg[1], 0.58);
+    chain(ctx, Lg, LEG_R, C.skin, C.skinLine, LW);
+    ctx.fillStyle = C.suitLine; capsule(ctx, Lg[0], hem, 0.29 + LW, 0.245 + LW); ctx.fill();
+    drawTorso(ctx, P);
+    ctx.fillStyle = C.suit; capsule(ctx, Lg[0], hem, 0.29, 0.245); ctx.fill();
+    drawHead(ctx, P);
+    if (P.board) {      // kickboard, seen edge on, floating under the hands
+      const x0 = P.aN.w[0] - 0.42, x1 = x0 + 1.5, y1 = P.aN.w[1] - 0.10, y0 = y1 - 0.20;
+      ctx.beginPath(); rr(ctx, x0, y0, x1 - x0, y1 - y0, 0.09);
+      ctx.fillStyle = '#569FD3'; ctx.fill(); ctx.lineWidth = LW * 2; ctx.strokeStyle = '#1f5f93'; ctx.stroke();
+    }
+    drawArm(ctx, P.aN, false);
+  }
+
+  function makeSurface(st, P) {
+    const v = 1 - 0.55 * st.s, L = st.L, b = st.b;
+    const crown = P.hc[0] + HA * Math.cos(P.hAng);
+    return (x) => {
+      const xw = x + st.X;
+      let y = 0.030 * Math.sin(1.7 * xw - 1.9 * st.tau) + 0.018 * Math.sin(3.1 * xw + 2.7 * st.tau + 1.0) + 0.009 * Math.sin(6.3 * xw - 4.1 * st.tau);
+      y *= 1 - 0.65 * G(x, 0.85, 1.1);
+      y += 0.11 * v * (1 - 0.6 * L) * G(x, crown + 0.25, 0.5);
+      y -= (0.06 * v * (1 - L) + 0.16 * b) * G(x, 0.80, 0.62);
+      y += 0.09 * L * G(x, 0.95, 0.5);
+      y += 0.03 * Math.sin(9 * x + 14 * st.tau) * G(x, -5.2, 0.7) * (1 - st.s);
+      return y;
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // Scene render
+  // ------------------------------------------------------------------
+  const VW = 9.5, VCX = -1.45, VCY = -0.80, FLOOR = -3.35;
+  const scenes = [buildScene(mk('bad')), buildScene(mk('good'))];
+  const FADE = 0.35;
+  const TOTAL = scenes[0].dur + scenes[1].dur;
+  const starts = [0, scenes[0].dur];
+
+  let cv, ctx, W = 0, H = 0, dpr = 1, FONT = 'sans-serif';
+  let strings = {};
+
+  function locate(tLoop) {
+    tLoop = ((tLoop % TOTAL) + TOTAL) % TOTAL;
+    return tLoop < scenes[0].dur ? { i: 0, S: scenes[0], t: tLoop } : { i: 1, S: scenes[1], t: tLoop - scenes[0].dur };
+  }
+
+  function render(tLoop) {
+    if (!ctx || !W) return;
+    const { i: si, S, t } = locate(tLoop);
+    const st = stateAt(S, t), cfg = S.cfg, P = pose(st, cfg), surf = makeSurface(st, P);
+    const zm = cfg.zoom || { Z: 1, cx: VCX, cy: VCY };
+    const e = cfg.zoom ? ramp(t, S.tm.zoom, S.tm.zoom + 0.8) * (1 - ramp(t, S.tHold1 - 0.75, S.tHold1 - 0.05)) : 0;
+    const Z = lerp(1, zm.Z, e), cx = lerp(VCX, zm.cx, e), cy = lerp(VCY, zm.cy, e);
+    const k = (W / VW) * Z;
+    const toS = (x, y) => [W / 2 + (x - cx) * k, H / 2 - (y - cy) * k];
+    const xl = cx - W / 2 / k - 0.3, xr = cx + W / 2 / k + 0.3, yb = cy - H / 2 / k - 0.3, yt = cy + H / 2 / k + 0.3;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    // air
+    let g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#f3f9fd'); g.addColorStop(1, '#dcedf8');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+    ctx.setTransform(k * dpr, 0, 0, -k * dpr, (W / 2 - cx * k) * dpr, (H / 2 + cy * k) * dpr);
+
+    const water = () => {
+      ctx.beginPath(); ctx.moveTo(xl, yb);
+      for (let x = xl; x <= xr; x += 0.05) ctx.lineTo(x, surf(x));
+      ctx.lineTo(xr, surf(xr)); ctx.lineTo(xr, yb); ctx.closePath();
+    };
+    // water behind the swimmer
+    g = ctx.createLinearGradient(0, 0.1, 0, -4.4);
+    g.addColorStop(0, '#9fdef9'); g.addColorStop(0.4, '#62bdec'); g.addColorStop(1, '#3390d6');
+    water(); ctx.fillStyle = g; ctx.fill();
+    // light shafts
+    ctx.save(); water(); ctx.clip();
+    for (let i = 0; i < 5; i++) {
+      const bx = -7 + i * 2.9 + 0.5 * Math.sin(st.tau * 0.5 + i * 1.7) - (st.X * 0.15) % 2.9;
+      ctx.beginPath(); ctx.moveTo(bx, 0.2); ctx.lineTo(bx + 0.55, 0.2); ctx.lineTo(bx - 0.9, -4.2); ctx.lineTo(bx - 1.7, -4.2); ctx.closePath();
+      ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fill();
+    }
+    // pool floor with tile joints that slide past
+    ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(xl, yb, xr - xl, FLOOR - yb);
+    ctx.fillStyle = 'rgba(0,43,84,0.16)';
+    const tile = 1.6, off = st.X % tile;
+    for (let x = Math.floor(xl / tile) * tile - off; x < xr; x += tile) ctx.fillRect(x, yb, 0.05, FLOOR - yb);
+    ctx.fillRect(xl, FLOOR - 0.03, xr - xl, 0.05);
+    // specks in the water, so forward speed can be seen
+    for (let i = 0; i < 16; i++) {
+      const span = 13, px = ((rnd(i * 3.1) * span - st.X) % span + span) % span - 7.3, py = -0.7 - rnd(i * 7.7 + 2) * 2.4;
+      ctx.beginPath(); ctx.arc(px, py, 0.025 + 0.02 * rnd(i + 9), 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fill();
+    }
+    ctx.restore();
+
+    // splashes: where a hand goes in or a foot breaks the surface
+    const burst = (list, x0, n, power, life, gate) => {
+      for (const ev of list) {
+        const age = st.tau - ev.tau;
+        if (age < 0 || age > life) continue;
+        if (gate && !gate(ev)) continue;
+        const drift = st.X - ev.X, base = surf(x0 - drift);
+        const fo = 1 - age / life;
+        ctx.beginPath(); ctx.ellipse(x0 - drift, base + 0.01, 0.25 + 0.5 * age, 0.05 + 0.03 * fo, 0, 0, TAU);
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.7 * fo).toFixed(3) + ')'; ctx.fill();
+        for (let j = 0; j < n; j++) {
+          const q = ev.k * 17 + j * 3.3 + x0;
+          const vx = lerp(-0.9, 1.5, rnd(q)), vy = lerp(1.0, 2.4, rnd(q + 1)) * power;
+          const px = x0 - drift + vx * age, py = base + vy * age - 4.6 * age * age;
+          if (py < base - 0.02) continue;
+          ctx.beginPath(); ctx.arc(px, py, (0.03 + 0.035 * rnd(q + 2)) * (0.5 + 0.5 * fo), 0, TAU);
+          ctx.fillStyle = 'rgba(255,255,255,' + (0.95 * fo).toFixed(3) + ')'; ctx.fill();
+        }
+      }
+    };
+    burst(S.ev.entryF, 2.05, 6, 1 + 0.5 * st.s, 0.45);   // far hand: behind the swimmer
+
+    drawSwimmer(ctx, P);
+
+    // bubbles blown out underwater: a plume that slips back under the chest and fades
+    for (const eB of S.ev.bub) {
+      const age = st.tau - eB.tau;
+      if (age < 0 || age > 0.95) continue;
+      const q = eB.k * 1.37;
+      const back = Math.max(0, (st.X - eB.X) - V0 * 0.22 * (1 - Math.exp(-age / 0.22))) * (0.6 + 0.5 * rnd(q + 4));
+      const bx = 0.62 - back + 0.05 * Math.sin(age * 9 + eB.k);
+      const by = -0.80 - (0.10 + 0.42 * rnd(q + 5)) * (1 - Math.exp(-age / 0.18)) + 0.10 * age + 0.025 * Math.sin(age * 13 + eB.k * 2);
+      const r = (0.035 + 0.05 * rnd(q)) * (0.6 + 0.4 * ramp(age, 0, 0.2));
+      const al = ramp(age, 0, 0.06) * (1 - ramp(age, 0.55, 0.95));
+      ctx.beginPath(); ctx.arc(bx, by, r, 0, TAU);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.42 * al).toFixed(3) + ')'; ctx.fill();
+      ctx.lineWidth = 0.018; ctx.strokeStyle = 'rgba(255,255,255,' + (0.95 * al).toFixed(3) + ')'; ctx.stroke();
+    }
+
+    // water in front of the swimmer tints whatever is under the surface
+    g = ctx.createLinearGradient(0, 0.1, 0, -4.0);
+    g.addColorStop(0, '#dff1fa'); g.addColorStop(1, '#bfe1f5');
+    ctx.globalCompositeOperation = 'multiply';
+    water(); ctx.fillStyle = g; ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    water(); ctx.fillStyle = 'rgba(80,175,235,0.13)'; ctx.fill();
+    // surface line
+    ctx.beginPath();
+    for (let x = xl; x <= xr; x += 0.05) { const y = surf(x); if (x === xl) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    const lwS = Math.max(0.04 * Math.pow(Z, -0.6), 1.6 / k);
+    ctx.lineWidth = lwS * 2.5; ctx.strokeStyle = 'rgba(255,255,255,0.24)'; ctx.stroke();
+    ctx.lineWidth = lwS; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.stroke();
+
+    // splashes on the near side
+    burst(S.ev.entryN, 2.05, 7, 1 + 0.5 * st.s, 0.45);
+    burst(S.ev.kick, cfg.splash.x, cfg.splash.n, cfg.splash.power, 0.42, cfg.splash.calmOnly ? (ev) => ev.s < 0.2 : null);
+
+    // ---------------- labels (screen space) ----------------
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const fs = clamp(W / 32, 11, 16);
+    const A = S.kind === 'bad' ? '#b45309' : '#166534';
+    const gap = Math.max(7, fs * 0.6);
+    const vis = (t0, t1) => ramp(t, t0, t0 + 0.3) * (1 - ramp(t, t1 - 0.3, t1));
+    const measure = (text) => {
+      ctx.font = '600 ' + fs + 'px ' + FONT;
+      const lines = text.split('\n'), lh = fs * 1.3, phh = fs * 0.55;
+      const tw = Math.max.apply(null, lines.map((l) => ctx.measureText(l).width));
+      return { lines, lh, phh, w: tw + fs * 1.6, h: lines.length * lh + phh * 2 };
+    };
+    // a label whose top-left corner wants to be at (x, y); it is always kept inside the stage
+    const placed = [];
+    const box = (m, x, y, al) => {
+      x = clamp(x, 6, Math.max(6, W - m.w - 6)); y = clamp(y, 6, Math.max(6, H - m.h - 6));
+      placed.push({ x, y, w: m.w, h: m.h, al });
+      y += (1 - al) * 6;
+      ctx.font = '600 ' + fs + 'px ' + FONT;
+      ctx.globalAlpha = al;
+      ctx.beginPath(); rr(ctx, x, y, m.w, m.h, fs * 0.6);
+      ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,43,84,0.18)'; ctx.stroke();
+      ctx.fillStyle = '#002B54'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+      m.lines.forEach((l, n) => ctx.fillText(l, x + m.w / 2, y + m.phh + m.lh * (n + 0.5)));
+      ctx.globalAlpha = 1;
+      return { x, y, w: m.w, h: m.h };
+    };
+    // line from the nearest edge of a label to a point on the swimmer (screen px)
+    const leader = (bx, p, al) => {
+      const qx = clamp(p[0], bx.x + 10, bx.x + bx.w - 10), qy = clamp(p[1], bx.y, bx.y + bx.h);
+      const ex = p[0] < bx.x ? bx.x : p[0] > bx.x + bx.w ? bx.x + bx.w : qx;
+      ctx.globalAlpha = al;
+      ctx.beginPath(); ctx.moveTo(ex, qy); ctx.lineTo(p[0], p[1]);
+      ctx.lineWidth = 1.6; ctx.strokeStyle = A; ctx.stroke();
+      // a slow ring that draws the eye to the spot being pointed at
+      const u = frac(t / 1.5);
+      ctx.globalAlpha = al * 0.6 * (1 - u);
+      ctx.beginPath(); ctx.arc(p[0], p[1], 4 + 10 * u, 0, TAU); ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.globalAlpha = al;
+      ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.lineWidth = 2; ctx.stroke();
+      ctx.globalAlpha = 1;
+    };
+    const dashed = (a, b, col, al, wpx) => {
+      const p = toS(a[0], a[1]), q = toS(b[0], b[1]);
+      ctx.globalAlpha = al; ctx.setLineDash([7, 6]); ctx.lineWidth = wpx || 2; ctx.strokeStyle = col; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+    };
+    const arrow = (a, b, al, bend) => {
+      const p = toS(a[0], a[1]), q = toS(b[0], b[1]);
+      const mx = (p[0] + q[0]) / 2 + (bend || 0) * (q[1] - p[1]), my = (p[1] + q[1]) / 2 - (bend || 0) * (q[0] - p[0]);
+      ctx.globalAlpha = al; ctx.lineWidth = 2.6; ctx.strokeStyle = A; ctx.fillStyle = A; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(mx, my, q[0], q[1]); ctx.stroke();
+      const an = Math.atan2(q[1] - my, q[0] - mx), hs = 8;
+      ctx.beginPath(); ctx.moveTo(q[0] + hs * 0.5 * Math.cos(an), q[1] + hs * 0.5 * Math.sin(an));
+      ctx.lineTo(q[0] - hs * Math.cos(an - 0.5), q[1] - hs * Math.sin(an - 0.5));
+      ctx.lineTo(q[0] - hs * Math.cos(an + 0.5), q[1] - hs * Math.sin(an + 0.5)); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+    };
+    // lowest screen point of some body parts between two screen x positions
+    const lowestIn = (parts, x0, x1) => {
+      let m = -1e9;
+      for (const [pts, rad] of parts) for (let n = 0; n < pts.length - 1; n++) for (let u = 0; u <= 1.001; u += 0.125) {
+        const q = toS(lerp(pts[n][0], pts[n + 1][0], u), lerp(pts[n][1], pts[n + 1][1], u)), r = lerp(rad[n], rad[n + 1], u) * k;
+        if (q[0] + r >= x0 && q[0] - r <= x1) m = Math.max(m, q[1] + r);
+      }
+      return m;
+    };
+    const ARM_R = [0.19, 0.155, 0.115, 0.08], ZERO = [0, 0, 0, 0, 0, 0, 0];
+    const hd = [Math.cos(P.hAng) * (HA - HR), Math.sin(P.hAng) * (HA - HR)];
+    const BODY = [[[P.aN.s, P.aN.e, P.aN.w, P.aN.h], ARM_R], [[P.aF.s, P.aF.e, P.aF.w, P.aF.h], ARM_R], [P.legN, LEG_R], [P.legF, LEG_R],
+      [P.top, ZERO], [P.bot, ZERO], [[[P.hc[0] - hd[0], P.hc[1] - hd[1]], [P.hc[0] + hd[0], P.hc[1] + hd[1]]], [HR, HR]]];
+    const highestIn = (parts, x0, x1) => {
+      let m = 1e9;
+      for (const [pts, rad] of parts) for (let n = 0; n < pts.length - 1; n++) for (let u = 0; u <= 1.001; u += 0.125) {
+        const q = toS(lerp(pts[n][0], pts[n + 1][0], u), lerp(pts[n][1], pts[n + 1][1], u)), r = lerp(rad[n], rad[n + 1], u) * k;
+        if (q[0] + r >= x0 && q[0] - r <= x1) m = Math.min(m, q[1] - r);
+      }
+      return m;
+    };
+    // A label above or below the swimmer, pointing at a world point. It starts beside the point and
+    // slides sideways until it clears the body, the stage edge and the labels already placed.
+    const lab = (key, world, side, al, o) => {
+      if (al <= 0) return;
+      o = o || {};
+      const m = measure(strings[key] || ''), p = toS(world[0], world[1]);
+      const chipEdge = fs * 2.7 + 6;
+      const fits = (x, y) => y >= 6 && y + m.h <= H - 6 && !(x < chipEdge && y < chipEdge) && !placed.some((b) => x < b.x + b.w + 6 && x + m.w + 6 > b.x && y < b.y + b.h + 6 && y + m.h + 6 > b.y);
+      const yAt = (x) => {
+        if (side === 'above') { const top = Math.min(highestIn(BODY, x - 4, x + m.w + 4), p[1]); return top - gap * (o.gap || 1.4) - m.h; }
+        const bot = Math.max(lowestIn(BODY, x - 4, x + m.w + 4), p[1]); return bot + gap * (o.gap || 1.4);
+      };
+      const x0 = clamp(p[0] - m.w * (0.5 - (o.dx || 0)), 6, Math.max(6, W - m.w - 6));
+      let bx = x0, by = yAt(x0), found = fits(bx, by);
+      for (let n = 1; n <= 50 && !found; n++) for (const d of (o.slide ? [o.slide] : [1, -1])) {
+        const x = x0 + d * n * 8;
+        if (x < 6 || x > W - m.w - 6) continue;
+        const y = yAt(x);
+        if (fits(x, y)) { bx = x; by = y; found = true; break; }
+      }
+      leader(box(m, bx, by, al), p, al);
+    };
+    const fixed = (key, fx, fy, world, al) => { if (al > 0) { const m = measure(strings[key] || ''); leader(box(m, fx * W - m.w / 2, fy * H - m.h / 2, al), toS(world[0], world[1]), al); } };
+    const tail = cfg.zoom ? 0.7 : -0.1;
+    const a1 = vis(S.tHold0 + 0.15, S.tHold1 - tail), a2 = vis(S.tHold0 + 1.0, S.tHold1 - tail);
+    const aS = S.sc.slow ? pulse(st.ph, S.sc.slow[0] + 0.02, S.sc.slow[0] + 0.10, S.sc.slow[1] - 0.06, S.sc.slow[1] + 0.02) : 0;
+    const eye = (() => { const ca = Math.cos(P.hAng), sa = Math.sin(P.hAng), lx = HA * LENS_U, ly = -HR * Math.cos(P.theta - LENS_B) * 0.98; return [P.hc[0] + lx * ca - ly * sa, P.hc[1] + lx * sa + ly * ca]; })();
+    const look = [Math.sin(P.hAng), -Math.cos(P.hAng)];
+    const headTop = [P.hc[0], P.hc[1] + Math.hypot(HA * Math.sin(P.hAng), HR * Math.cos(P.hAng)) * 0.9];
+    const sinkMarks = (al) => {
+      dashed([-6.0, -0.38], [1.0, -0.38], '#ffffff', al * 0.95, 2);
+      const ax = Math.min(P.legN[3][0], P.legF[3][0]) - 0.30;
+      arrow([ax, -0.58], [ax, Math.min(P.legN[3][1], P.legF[3][1]) + 0.12], al, 0);
+    };
+    const lowLeg = P.legN[2][1] < P.legF[2][1] ? P.legN : P.legF, highLeg = lowLeg === P.legN ? P.legF : P.legN;
+
+    if (TOPIC_NAME === 'head') {
+      if (S.kind === 'bad') {
+        if (a2 > 0) { sinkMarks(a2); lab('b2', [P.legN[1][0], P.legN[1][1] - 0.22], 'below', a2, { dx: -0.1, slide: 1 }); }
+        if (a1 > 0) { arrow([eye[0] + 0.45 * look[0], eye[1] + 0.45 * look[1]], [eye[0] + 1.7 * look[0], eye[1] + 1.7 * look[1]], a1, 0); lab('b1', headTop, 'above', a1, { dx: -0.15 }); }
+      } else {
+        if (a1 > 0) { arrow([eye[0] + 0.40 * look[0], eye[1] + 0.40 * look[1]], [eye[0] + 1.05 * look[0], eye[1] + 1.05 * look[1]], a1, 0); lab('g1', [eye[0] + 1.12 * look[0], eye[1] + 1.12 * look[1]], 'below', a1, { dx: 0.3, gap: 0.9 }); }
+        lab('g2', headTop, 'above', a2, { dx: 0.2 });
+        if (aS > 0) { dashed([-5.5, -0.37], [1.5, -0.37], '#ffffff', aS * 0.95, 2); fixed('g3', 0.34, 0.80, [-2.0, -0.78], aS); }
+      }
+    } else if (TOPIC_NAME === 'kick') {
+      if (S.kind === 'bad') {
+        lab('b1', [highLeg[1][0], highLeg[1][1] - 0.2], 'below', a1, { dx: 0.25 });
+        lab('b2', [highLeg[3][0], highLeg[3][1] + 0.05], 'above', a2, { dx: -0.1 });
+      } else {
+        lab('g1', [P.legN[0][0], P.legN[0][1] + 0.28], 'above', a1, { dx: 0.1 });
+        lab('g2', [lowLeg[2][0], lowLeg[2][1] - 0.14], 'below', a2, { dx: 0 });
+        fixed('g3', 0.30, 0.82, [-4.6, -0.85], aS);
+      }
+    } else {
+      if (S.kind === 'bad') {
+        lab('b1', [P.aN.h[0], P.aN.h[1] - 0.05], 'below', a1, { dx: -0.1 });
+        if (a2 > 0) {
+          const c = toS(P.hc[0] + 1.32, -0.42);
+          ctx.globalAlpha = a2; ctx.setLineDash([6, 5]); ctx.lineWidth = 2; ctx.strokeStyle = A;
+          ctx.beginPath(); ctx.ellipse(c[0], c[1], 0.72 * k, 0.24 * k, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+          lab('b2', [P.hc[0] + 1.32, -0.20], 'above', a2, { dx: -0.15, slide: -1 });
+        }
+      } else {
+        lab('g1', [P.aF.h[0] - 0.2, P.aF.h[1] - 0.06], 'below', a1, { dx: -0.2 });
+        lab('g2', headTop, 'above', a2, { dx: 0.3 });
+        fixed('g3', 0.70, 0.84, [1.9, -0.45], aS);
+      }
+    }
+
+    // part chip
+    {
+      const al = ramp(t, 0.05, 0.4) * (1 - ramp(t, S.dur - 0.35, S.dur - 0.05));
+      const txt = (si === 0 ? strings.ch1 : strings.ch2) || '';
+      ctx.font = '700 ' + fs + 'px ' + FONT;
+      const tw = ctx.measureText(txt).width, hh = fs * 2.0, full = tw + fs * 2.9, x = fs * 0.7, y = fs * 0.7;
+      // the words give way (down to just the icon) on a narrow stage or where a label needs the space
+      let room = W < 440 ? 0 : 1;
+      for (const b of placed) if (b.x < x + full + 8 && b.y < y + hh + 6) room = Math.min(room, 1 - b.al);
+      const ww = lerp(hh, full, room);
+      ctx.globalAlpha = al;
+      ctx.beginPath(); rr(ctx, x, y, ww, hh, hh / 2); ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,43,84,0.18)'; ctx.stroke();
+      const cxi = x + hh / 2, cyi = y + hh / 2, ri = hh * 0.30;
+      ctx.beginPath(); ctx.arc(cxi, cyi, ri, 0, TAU); ctx.fillStyle = A; ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.6, fs * 0.14); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      if (si === 0) { ctx.moveTo(cxi, cyi - ri * 0.5); ctx.lineTo(cxi, cyi + ri * 0.08); ctx.moveTo(cxi, cyi + ri * 0.5); ctx.lineTo(cxi, cyi + ri * 0.52); }
+      else { ctx.moveTo(cxi - ri * 0.45, cyi + ri * 0.02); ctx.lineTo(cxi - ri * 0.1, cyi + ri * 0.38); ctx.lineTo(cxi + ri * 0.48, cyi - ri * 0.34); }
+      ctx.stroke();
+      if (room > 0.02) {
+        ctx.save(); ctx.beginPath(); ctx.rect(x, y, ww - fs * 0.5, hh); ctx.clip();
+        ctx.globalAlpha = al * room; ctx.fillStyle = '#002B54'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(txt, x + hh * 0.92, cyi + 0.5);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // soft fade between the two parts
+    const fd = Math.max(1 - ramp(t, 0, FADE), ramp(t, S.dur - FADE, S.dur));
+    if (fd > 0) { ctx.fillStyle = 'rgba(232,243,250,' + fd.toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+  }
+
+  function rr(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+  }
+
+  function captionKey(tLoop) {
+    const { S, t } = locate(tLoop);
+    const n = t < S.tm.cue ? 1 : t < S.tHold1 + 0.2 ? 2 : 3;
+    return (S.kind === 'bad' ? 'capB' : 'capG') + n;
+  }
+
+  window.SwimAnim = {
+    TOTAL, starts, scenes,
+    attach(canvas) { cv = canvas; ctx = cv.getContext('2d'); FONT = getComputedStyle(document.body).fontFamily || 'sans-serif'; this.resize(); },
+    resize() {
+      if (!cv) return;
+      const r = cv.getBoundingClientRect();
+      W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
+      dpr = Math.min(3, window.devicePixelRatio || 1);
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    },
+    setStrings(s) { strings = s || {}; },
+    render, locate, captionKey, topic: TOPIC_NAME,
+    debug: { pose: (st, S) => pose(st, S.cfg), stateAt, ARM },
+  };
+})();
+
+  },
+  space: function () {
+(() => {
+  'use strict';
+  // ------------------------------------------------------------------
+  // Freestyle seen from the front and from above.
+  // A small 3D rig (joints in x = forward, y = up, z = sideways) is drawn
+  // as flat shapes. Units: 1 = one head length. y = 0 is the still water.
+  // Each topic has two scenes: "bad" = the habit, "good" = the fix.
+  // ------------------------------------------------------------------
+  const TAU = Math.PI * 2, DEG = Math.PI / 180;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ss = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const ramp = (x, a, b) => ss((x - a) / (b - a));
+  const pulse = (x, a, b, c, d) => ramp(x, a, b) * (1 - ramp(x, c, d));
+  const frac = (x) => x - Math.floor(x);
+  const rnd = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const G = (x, c, w) => Math.exp(-((x - c) / w) * ((x - c) / w));
+
+  // Smooth closed loop through keyframes [phase, v1, v2, ...].
+  function loopSpline(keys) {
+    const n = keys.length, dim = keys[0].length - 1;
+    const tt = (i) => keys[((i % n) + n) % n][0] + Math.floor(i / n);
+    const pv = (i, d) => keys[((i % n) + n) % n][d + 1];
+    const m = [];
+    for (let i = 0; i < n; i++) {
+      const row = [];
+      for (let d = 0; d < dim; d++) row.push((pv(i + 1, d) - pv(i - 1, d)) / (tt(i + 1) - tt(i - 1)));
+      m.push(row);
+    }
+    return (ph) => {
+      ph = frac(ph);
+      let i = -1;
+      for (let j = 0; j < n; j++) if (keys[j][0] <= ph) i = j;
+      const i0 = i === -1 ? n - 1 : i, i1 = (i0 + 1) % n;
+      const t0 = i === -1 ? keys[n - 1][0] - 1 : keys[i0][0];
+      const t1 = i === -1 ? keys[0][0] : i0 === n - 1 ? keys[0][0] + 1 : keys[i1][0];
+      const h = t1 - t0, u = (ph - t0) / h, u2 = u * u, u3 = u2 * u;
+      const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+      const out = new Array(dim);
+      for (let d = 0; d < dim; d++) {
+        out[d] = h00 * keys[i0][d + 1] + h10 * h * m[i0][d] + h01 * keys[i1][d + 1] + h11 * h * m[i1][d];
+      }
+      return out;
+    };
+  }
+
+  const norm3 = (v, L) => { const n = Math.hypot(v[0], v[1], v[2]) || 1e-6; return [v[0] * L / n, v[1] * L / n, v[2] * L / n]; };
+  const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+
+  // One arm cycle in 3D. [phase, elbowX, elbowY, elbowZ, wristX, wristY, wristZ], measured from the
+  // shoulder joint. +z points out to the side, away from the middle of the body. phase 0 = hand goes in.
+  const STROKE = {
+    // elbow high over the water, hand goes in ahead of its own shoulder
+    good: loopSpline([
+      [0.00, 0.86, 0.42, 0.20, 1.74, 0.10, 0.08],
+      [0.10, 1.10, 0.02, 0.05, 2.10, -0.06, 0.00],
+      [0.20, 1.10, -0.02, 0.06, 2.10, -0.10, 0.00],
+      [0.29, 1.09, -0.05, 0.08, 2.08, -0.18, 0.02],
+      [0.37, 0.98, -0.22, 0.34, 1.64, -0.78, 0.16],
+      [0.45, 0.40, -0.85, 0.60, 0.35, -1.57, -0.12],
+      [0.53, -0.20, -0.85, 0.70, -0.55, -1.40, -0.08],
+      [0.60, -0.75, -0.55, 0.62, -1.55, -0.95, 0.12],
+      [0.66, -1.00, 0.10, 0.50, -1.90, -0.20, 0.12],
+      [0.72, -0.70, 0.72, 0.50, -1.42, 0.06, 0.78],
+      [0.78, -0.32, 1.00, 0.40, -0.67, 0.20, 0.92],
+      [0.84, 0.05, 1.04, 0.42, 0.50, 0.34, 1.00],
+      [0.90, 0.50, 0.90, 0.44, 1.32, 0.38, 0.76],
+      [0.96, 0.78, 0.62, 0.36, 1.70, 0.26, 0.30],
+    ]),
+    // flat shoulders: a straight arm swings low and wide round the side
+    flat: loopSpline([
+      [0.00, 0.85, 0.30, 0.66, 1.78, 0.14, 1.06],
+      [0.10, 1.00, -0.22, 0.48, 1.88, -0.52, 0.80],
+      [0.25, 0.84, -0.62, 0.40, 1.50, -1.30, 0.62],
+      [0.42, 0.20, -0.98, 0.50, 0.30, -1.78, 0.56],
+      [0.55, -0.55, -0.88, 0.44, -1.05, -1.62, 0.56],
+      [0.66, -0.98, -0.30, 0.46, -1.86, -0.72, 0.76],
+      [0.71, -0.95, 0.10, 0.60, -1.75, -0.05, 1.22],
+      [0.77, -0.60, 0.36, 0.88, -1.10, 0.46, 1.76],
+      [0.84, 0.00, 0.44, 1.03, 0.08, 0.66, 2.03],
+      [0.92, 0.62, 0.42, 0.83, 1.25, 0.56, 1.60],
+    ]),
+    // loose and crossing: the hand goes in across the middle, then sweeps out wide
+    cross: loopSpline([
+      [0.00, 0.95, 0.34, 0.05, 1.80, 0.06, -0.50],
+      [0.07, 1.04, 0.08, -0.10, 1.82, -0.06, -0.74],
+      [0.14, 1.07, -0.03, -0.15, 1.82, -0.11, -0.84],
+      [0.24, 1.05, -0.12, -0.12, 1.78, -0.30, -0.78],
+      [0.33, 0.92, -0.36, 0.05, 1.50, -0.92, -0.25],
+      [0.42, 0.40, -0.80, 0.66, 0.30, -1.50, 0.42],
+      [0.52, -0.20, -0.80, 0.80, -0.50, -1.30, 0.62],
+      [0.60, -0.75, -0.50, 0.72, -1.45, -0.85, 0.82],
+      [0.66, -1.00, 0.10, 0.52, -1.80, -0.15, 0.80],
+      [0.72, -0.78, 0.52, 0.65, -1.35, 0.25, 1.45],
+      [0.80, -0.10, 0.62, 0.94, 0.05, 0.45, 1.90],
+      [0.88, 0.50, 0.64, 0.74, 1.10, 0.52, 0.95],
+      [0.94, 0.80, 0.56, 0.30, 1.55, 0.40, 0.10],
+    ]),
+  };
+  const UPPER = 1.12, FORE = 1.02, HAND = 0.46, HW = 0.66, YC = -0.34;
+
+  // ------------------------------------------------------------------
+  // Topics
+  // ------------------------------------------------------------------
+  const TC = 2.3, DT = 1 / 120, PH0 = 0.45, V0 = 3.1;
+  const BASE = { tempo: 1, speed: 1, rollAmp: 45, stroke: 'good', sway: 0, wave: 0, splay: 0, kickFreq: 3 };
+  const TOPICS = {
+    roll: { view: 'front',
+      bad: { script: { pre: [1.45, 0.6], freezePh: 1.83, hold: 3.8, endPh: 3.33, slow: null, marks: { cue: 0.95 } },
+        stroke: 'flat', rollAmp: 5, sway: 0.11, speed: 0.75 },
+      good: { script: { pre: [1.40, 0.5], freezePh: 1.775, hold: 4.0, endPh: 3.30, slow: [2.34, 3.0, 0.55], marks: { cue: 1.30 } } },
+    },
+    snake: { view: 'top',
+      bad: { script: { pre: [1.30, 0.6], freezePh: 1.64, hold: 3.8, endPh: 3.20, slow: null, marks: { cue: 0.95 } },
+        stroke: 'cross', rollAmp: 14, wave: 1, splay: 1, speed: 0.6 },
+      good: { script: { pre: [1.30, 0.5], freezePh: 1.64, hold: 4.0, endPh: 3.25, slow: [2.30, 2.95, 0.6], marks: { cue: 1.20 } },
+        wave: 0.05 },
+    },
+  };
+  const TOPIC_NAME = window.SWIM_TOPIC && TOPICS[window.SWIM_TOPIC] ? window.SWIM_TOPIC : 'roll';
+  const VIEW = TOPICS[TOPIC_NAME].view;
+  const mk = (kind) => Object.assign({ kind }, BASE, TOPICS[TOPIC_NAME][kind]);
+
+  // Sideways wave along the body (the "snake"): size and timing at points from fingertips to toes.
+  const WX = [1.6, 0.92, 0.05, -1.05, -2.05, -3.5, -4.9, -5.6];
+  const WA = [0.10, 0.13, 0.20, 0.13, 0.42, 0.62, 0.82, 0.90];
+  const WP = [-0.42, -0.40, -0.35, -0.05, 0.25, 0.42, 0.55, 0.60];
+  function lat(cfg, ph, x) {
+    let i = 0; while (i < WX.length - 2 && x < WX[i + 1]) i++;
+    const u = clamp((WX[i] - x) / (WX[i] - WX[i + 1]), 0, 1), A = lerp(WA[i], WA[i + 1], u), P = lerp(WP[i], WP[i + 1], u);
+    return cfg.wave * A * Math.cos(TAU * (ph - P)) + cfg.sway * Math.sin(TAU * (ph - 0.2));
+  }
+
+  // ------------------------------------------------------------------
+  // Timeline: each scene is stepped once at load, so any moment can be drawn directly.
+  // ------------------------------------------------------------------
+  function buildScene(cfg) {
+    const sc = cfg.script, tau = [], phA = [], XA = [], ev = { entry: [] }, tm = {};
+    let t = 0, ta = 0, ph = PH0, X = 0, mode = 0, holdT = 0, upT = 0, tHold0 = -1, tHold1 = -1;
+    const DEC = 0.045;        // phase over which the motion eases to a stop
+    const zIn = STROKE[cfg.stroke](0)[5];
+    for (let i = 0; i < 120 * 45; i++) {
+      tau.push(ta); phA.push(ph); XA.push(X);
+      if (ph >= sc.endPh) break;
+      let rate = 1;
+      for (const name in sc.marks) if (!(name in tm) && ph >= sc.marks[name]) tm[name] = t;
+      if (mode === 0) {
+        const pre = lerp(1, sc.pre[1], ramp(ph, sc.pre[0], sc.pre[0] + 0.06));
+        if (ph >= sc.freezePh) { mode = 1; holdT = 0; tHold0 = t; rate = 0; }
+        else if (ph > sc.freezePh - DEC) rate = lerp(pre, 0.10, ss((ph - (sc.freezePh - DEC)) / DEC));
+        else rate = pre;
+      } else if (mode === 1) {
+        rate = 0; holdT += DT;
+        if (holdT >= sc.hold) { mode = 2; upT = 0; tHold1 = t; }
+      } else if (mode === 2) {
+        upT += DT; rate = lerp(0.10, 1, ss(upT / 0.45));
+        if (upT >= 0.45) mode = 3;
+      }
+      if (mode === 3 && sc.slow) rate *= 1 - (1 - sc.slow[2]) * pulse(ph, sc.slow[0], sc.slow[0] + 0.1, sc.slow[1] - 0.1, sc.slow[1]);
+      const dta = DT * rate, ph2 = ph + dta * cfg.tempo / TC;
+      for (const sgn of [1, -1]) {
+        const off = sgn > 0 ? 0 : 0.5;
+        if (Math.floor(ph2 + off) > Math.floor(ph + off)) ev.entry.push({ tau: ta, X, sgn, k: ev.entry.length, z: lat(cfg, ph2, 0.05) + sgn * (HW * 0.92 + zIn) });
+      }
+      X += V0 * cfg.speed * dta; ta += dta; ph = ph2; t += DT;
+    }
+    return { kind: cfg.kind, cfg, sc, n: tau.length, dur: (tau.length - 1) * DT, tau, ph: phA, X: XA, ev, tHold0, tHold1, tm };
+  }
+  function stateAt(S, t) {
+    const f = clamp(t / DT, 0, S.n - 1), i = Math.floor(f), j = Math.min(S.n - 1, i + 1), u = f - i;
+    return { ph: lerp(S.ph[i], S.ph[j], u), tau: lerp(S.tau[i], S.tau[j], u), X: lerp(S.X[i], S.X[j], u) };
+  }
+
+  // ------------------------------------------------------------------
+  // Rig: where every joint is, in 3D, for a given moment.
+  // ------------------------------------------------------------------
+  const ST = [[0.26, 0.44, 0.90], [0.08, 0.70, 1.30], [-0.50, 0.74, 1.22], [-1.05, 0.62, 0.98], [-1.70, 0.66, 1.06], [-2.18, 0.56, 0.90], [-2.40, 0.30, 0.50]];
+  function rig(st, cfg) {
+    const ph = st.ph, roll = cfg.rollAmp * DEG * Math.sin(TAU * (ph - 0.45));   // + = left shoulder up
+    const L = (x) => lat(cfg, ph, x), turn = (x) => Math.atan2(L(x + 0.25) - L(x - 0.25), 0.5);
+    const thS = turn(0.05), cS = Math.cos(thS), sS = Math.sin(thS), C0 = [0.05, YC, L(0.05)];
+    const rot = (v) => [v[0] * cS - v[2] * sS, v[1], v[0] * sS + v[2] * cS];
+    const arm = (sgn, a) => {
+      const q = STROKE[cfg.stroke](a), o = sgn * HW * Math.cos(roll);
+      const s = [C0[0] - sS * o, C0[1] + sgn * HW * Math.sin(roll), C0[2] + cS * o];
+      const e = add3(s, rot(norm3([q[0], q[1], q[2] * sgn], UPPER)));
+      const f = rot(norm3([q[3] - q[0], q[4] - q[1], (q[5] - q[2]) * sgn], FORE));
+      const w = add3(e, f), h = add3(w, [f[0] * HAND / FORE, f[1] * HAND / FORE, f[2] * HAND / FORE]);
+      return { s, e, w, h, sgn };
+    };
+    const leg = (sgn) => {
+      const psi = TAU * cfg.kickFreq * ph + 0.6 + (sgn > 0 ? 0 : Math.PI);
+      const a1 = (4 + 8.5 * Math.sin(psi)) * DEG, a2 = a1 - 12 * DEG * Math.pow(Math.max(0, Math.cos(psi + 0.5)), 1.4), a3 = a2 - 6 * DEG * Math.cos(psi);
+      const xs = [-2.05], ys = [-0.38 + sgn * 0.10 * Math.sin(roll * 0.5)];
+      xs.push(xs[0] - 1.45 * Math.cos(a1)); ys.push(ys[0] - 1.45 * Math.sin(a1));
+      xs.push(xs[1] - 1.40 * Math.cos(a2)); ys.push(ys[1] - 1.40 * Math.sin(a2));
+      xs.push(xs[2] - 0.62 * Math.cos(a3)); ys.push(ys[2] - 0.62 * Math.sin(a3));
+      const sep = [0.22, 0.20, 0.17, 0.16], spl = cfg.splay * 0.32 * Math.max(0, sgn * Math.sin(TAU * (ph - 0.42)));
+      return xs.map((x, i) => [x, ys[i], L(x) + sgn * (sep[i] + spl * i / 3)]);
+    };
+    const torso = ST.map(([x, d, w]) => { const u = clamp((0.08 - x) / 2.26, 0, 1); return { c: [x, lerp(-0.34, -0.38, u), L(x)], d, w, r: lerp(roll, roll * 0.5, u), th: turn(x) }; });
+    return { roll, armL: arm(1, ph), armR: arm(-1, ph + 0.5), legL: leg(1), legR: leg(-1), torso,
+      head: { c: [0.92, -0.26, L(0.92)], th: turn(0.92) }, neck: [0.22, -0.30, L(0.22)], lat: L };
+  }
+
+  // ------------------------------------------------------------------
+  // Drawing helpers
+  // ------------------------------------------------------------------
+  const C = {
+    skin: '#f1c39e', skinLine: '#b3764f', suit: '#002B54', suitLine: '#00152b', suitLight: '#1f5aa0', stripe: '#8cc4ec',
+    cap: '#ffffff', capLine: '#8097b1', goggle: '#0b1f40', lens: '#a8dcf6',
+  };
+  const LW = 0.03, ARM_R = [0.19, 0.155, 0.105, 0.12], LEG_R = [0.27, 0.205, 0.14, 0.075];
+  function capsule(ctx, a, b, r1, r2) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1e-6;
+    const ang = Math.atan2(dy, dx), be = Math.acos(clamp((r1 - r2) / d, -1, 1));
+    ctx.beginPath();
+    ctx.arc(a[0], a[1], r1, ang + be, ang + TAU - be, false);
+    ctx.arc(b[0], b[1], r2, ang - be, ang + be, false);
+    ctx.closePath();
+  }
+  // A chain of tapered segments with one outline around the whole limb.
+  function chain(ctx, pts, rad, fill, line, lw) {
+    ctx.fillStyle = line;
+    for (let i = 0; i < pts.length - 1; i++) { capsule(ctx, pts[i], pts[i + 1], rad[i] + lw, rad[i + 1] + lw); ctx.fill(); }
+    ctx.fillStyle = fill;
+    for (let i = 0; i < pts.length - 1; i++) { capsule(ctx, pts[i], pts[i + 1], rad[i], rad[i + 1]); ctx.fill(); }
+  }
+  const hex = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  // a colour seen through water: s = 0 in the air, 1 well under the surface
+  const wet = (c, s) => {
+    const [r, g, b] = hex(c), m = [(r * 0.84) * 0.84 + 13, (g * 0.93) * 0.84 + 28, (b * 0.97) * 0.84 + 38];
+    return 'rgb(' + Math.round(lerp(r, m[0], s)) + ',' + Math.round(lerp(g, m[1], s)) + ',' + Math.round(lerp(b, m[2], s)) + ')';
+  };
+
+  // Simple cap mark, drawn in a 1-wide box with y pointing down: three crescents for the dolphin
+  // (navy, grey, light blue) and a light blue bar where the team name sits.
+  function crescent(c, cx, cy, R, dir, half, thick) {
+    const t = ((R - thick) * (R - thick) - R * R) / (2 * (R - thick - R * Math.cos(half))), r2 = R - thick - t;
+    const a = Math.atan2(R * Math.sin(half), R * Math.cos(half) - t);
+    c.beginPath(); c.arc(cx, cy, R, dir - half, dir + half);
+    c.arc(cx + t * Math.cos(dir), cy + t * Math.sin(dir), r2, dir + a, dir - a, true); c.closePath(); c.fill();
+  }
+  function capMark(c) {
+    c.fillStyle = '#002B54'; crescent(c, -0.03, 0.02, 0.43, -2.25, 2.05, 0.10);
+    c.fillStyle = '#7fd3f5'; crescent(c, 0.00, -0.07, 0.41, 1.55, 1.05, 0.085);
+    c.fillStyle = '#566168'; crescent(c, 0.00, 0.03, 0.30, -1.80, 1.80, 0.15);
+    c.fillStyle = '#7fd3f5'; c.beginPath(); c.moveTo(-0.08, 0.12); c.lineTo(0.47, 0.12); c.arc(0.47, 0.19, 0.07, -Math.PI / 2, Math.PI / 2); c.lineTo(-0.08, 0.26); c.arc(-0.08, 0.19, 0.07, Math.PI / 2, -Math.PI / 2); c.closePath();
+    c.lineWidth = 0.05; c.strokeStyle = '#ffffff'; c.stroke(); c.fill();
+  }
+  let cv, ctx, W = 0, H = 0, dpr = 1, FONT = 'sans-serif';
+  let strings = {};
+  const scenes = [buildScene(mk('bad')), buildScene(mk('good'))];
+  const FADE = 0.35;
+  const TOTAL = scenes[0].dur + scenes[1].dur;
+  const starts = [0, scenes[0].dur];
+  function locate(tLoop) {
+    tLoop = ((tLoop % TOTAL) + TOTAL) % TOTAL;
+    return tLoop < scenes[0].dur ? { i: 0, S: scenes[0], t: tLoop } : { i: 1, S: scenes[1], t: tLoop - scenes[0].dur };
+  }
+  // a limb on screen: points are [x, y, pixels per unit], radii are in units. It is also noted as
+  // something labels must keep clear of.
+  function limb(obs, pts, rad, fill, line) {
+    chain(ctx, pts, rad.map((r, i) => r * pts[i][2]), fill, line, LW * pts[0][2]);
+    if (obs) for (let i = 0; i < pts.length - 1; i++) for (let u = 0; u <= 1.001; u += 0.25) obs.push([lerp(pts[i][0], pts[i + 1][0], u), lerp(pts[i][1], pts[i + 1][1], u), lerp(rad[i] * pts[i][2], rad[i + 1] * pts[i + 1][2], u)]);
+  }
+  const mid2 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
+
+  // ------------------------------------------------------------------
+  // Front view: the swimmer comes toward the viewer. The camera sits at the
+  // waterline, so the surface is one level line across the picture.
+  // ------------------------------------------------------------------
+  const FV = { VW: 7.4, cy: -0.80, xc: 13.0, vy: -0.55 };   // vy: height the depth lines of the swimmer run toward
+  function drawFront(R, S, st, obs) {
+    const k = W / FV.VW, F = FV.xc - 0.05, hy = H / 2 + FV.cy * k;
+    const pr = (p) => { const s = F / (FV.xc - p[0]) * k; return [W / 2 + p[2] * s, hy - FV.vy * k - (p[1] - FV.vy) * s, s]; };
+    const hz = R.head.c[2];
+    const ys = (x) => { const u = (x - W / 2) / k; return hy - k * (0.026 * Math.sin(2.1 * u - 1.9 * st.tau) + 0.015 * Math.sin(4.3 * u + 2.7 * st.tau + 1) - 0.05 * G(u, hz, 0.55) + 0.05 * G(u, hz - 0.95, 0.45) + 0.05 * G(u, hz + 0.95, 0.45)); };
+    const water = () => { ctx.beginPath(); ctx.moveTo(0, ys(0)); for (let x = 6; x <= W + 6; x += 6) ctx.lineTo(x, ys(x)); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); };
+
+    let g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#f3f9fd'); g.addColorStop(1, '#dcedf8');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    g = ctx.createLinearGradient(0, hy, 0, hy + 4.4 * k);
+    g.addColorStop(0, '#9fdef9'); g.addColorStop(0.4, '#62bdec'); g.addColorStop(1, '#3390d6');
+    water(); ctx.fillStyle = g; ctx.fill();
+    ctx.save(); water(); ctx.clip();
+    // light shafts
+    for (let i = 0; i < 5; i++) {
+      const bx = (0.08 + i * 0.22) * W + 0.25 * k * Math.sin(st.tau * 0.5 + i * 1.7);
+      ctx.beginPath(); ctx.moveTo(bx, hy - 10); ctx.lineTo(bx + 0.45 * k, hy - 10); ctx.lineTo(bx - 0.5 * k, H); ctx.lineTo(bx - 1.3 * k, H); ctx.closePath();
+      ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fill();
+    }
+    // pool floor running away into the distance: the black lane line and the tile joints
+    const FLD = 3.35, rowAt = (D) => hy + FLD * F / D * k;
+    const Dn = FLD * F * k / (H - hy + 40), hwN = 0.55 * F / Dn * k, hwF = 0.55 * F / 90 * k;
+    g = ctx.createLinearGradient(0, hy, 0, H);
+    g.addColorStop(0, 'rgba(0,43,84,0)'); g.addColorStop(0.3, 'rgba(0,43,84,0.06)'); g.addColorStop(1, 'rgba(0,43,84,0.30)');
+    ctx.beginPath(); ctx.moveTo(W / 2 - hwN, rowAt(Dn)); ctx.lineTo(W / 2 + hwN, rowAt(Dn)); ctx.lineTo(W / 2 + hwF, rowAt(90)); ctx.lineTo(W / 2 - hwF, rowAt(90)); ctx.closePath();
+    ctx.fillStyle = g; ctx.fill();
+    for (let i = 0; i < 26; i++) {
+      const D = 3 + ((i * 2.4 + st.X) % 62.4), y = rowAt(D);
+      if (y > H + 4) continue;
+      ctx.fillStyle = 'rgba(0,43,84,' + (0.09 * Math.pow(1 - D / 66, 1.5)).toFixed(3) + ')';
+      ctx.fillRect(0, y, W, Math.max(1, 0.05 * F / D * k));
+    }
+    // specks drifting away, so forward speed can be seen
+    for (let i = 0; i < 24; i++) {
+      const D = 2.5 + ((rnd(i + 5) * 45 + st.X) % 45), s = F / D * k;
+      const x = W / 2 + (rnd(i * 3.1) - 0.5) * 15 * s, y = hy + (0.3 + rnd(i * 7.7 + 2) * 2.8) * s;
+      ctx.beginPath(); ctx.arc(x, y, Math.max(0.8, 0.03 * s), 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + (0.38 * (1 - D / 47.5)).toFixed(3) + ')'; ctx.fill();
+    }
+    ctx.restore();
+
+    // a little kick splash far behind
+    for (let j = 0; j < 9; j++) {
+      const seed = Math.floor(st.tau * 7 + j * 0.61), q = pr([-5.3, 0, R.lat(-5.3) + (rnd(seed + j * 3.1) - 0.5) * 1.5]);
+      const up = (0.05 + 0.30 * rnd(seed * 1.7 + j)) * q[2] * (0.4 + 0.6 * Math.abs(Math.sin(st.tau * 9 + j)));
+      ctx.beginPath(); ctx.arc(q[0], hy - up, (0.04 + 0.05 * rnd(j + 2)) * q[2], 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fill();
+    }
+
+    // ---- swimmer, far parts first
+    const arms = [R.armL, R.armR].map((a) => {
+      const s = pr(a.s), e = pr(a.e), w = pr(a.w), h = pr(a.h);
+      const lay = (x) => (x < -0.15 ? 0 : x < 0.85 ? 1 : 2), lu = lay((a.s[0] + a.e[0]) / 2), lf = lay((a.e[0] + a.h[0]) / 2);
+      const parts = lu === lf ? [{ l: lu, pts: [s, e, w, h], rad: ARM_R }] : [{ l: lu, pts: [s, e], rad: ARM_R.slice(0, 2) }, { l: lf, pts: [e, w, h], rad: ARM_R.slice(1) }];
+      return { s, e, parts };
+    });
+    const layer = (l) => { for (const a of arms) for (const p of a.parts) if (p.l === l) limb(obs, p.pts, p.rad, C.skin, C.skinLine); };
+    layer(0);
+    // body: slices from the hips to the shoulders, each turned by its own roll
+    const stn = R.torso.map((s, i) => { const q = pr(s.c), big = i === 1 || i === 2 ? 1.14 : 1; return { q, a: s.w / 2 * q[2] * big, b: s.d / 2 * q[2] * big, r: s.r }; });
+    for (let pass = 0; pass < 2; pass++) for (let i = stn.length - 1; i >= 0; i--) {
+      const e = stn[i], gr = pass ? 0 : LW * e.q[2];
+      ctx.beginPath(); ctx.ellipse(e.q[0], e.q[1], e.a + gr, e.b + gr, -e.r, 0, TAU); ctx.fillStyle = pass ? C.suit : C.suitLine; ctx.fill();
+    }
+    { // a lighter line along the back, so the turn of the shoulders shows
+      const e = stn[1];
+      ctx.beginPath(); ctx.ellipse(e.q[0], e.q[1], e.a * 0.86, e.b * 0.74, -e.r, Math.PI + 0.30, TAU - 0.30);
+      ctx.lineWidth = 0.06 * e.q[2]; ctx.lineCap = 'round'; ctx.strokeStyle = C.suitLight; ctx.stroke();
+      obs.push([e.q[0], e.q[1], e.a * 0.8], [e.q[0] - e.a * 0.5 * Math.cos(e.r), e.q[1] + e.a * 0.5 * Math.sin(e.r), e.b], [e.q[0] + e.a * 0.5 * Math.cos(e.r), e.q[1] - e.a * 0.5 * Math.sin(e.r), e.b]);
+    }
+    layer(1);
+    for (const a of arms) limb(null, [a.s, mid2(a.s, a.e, 0.42)], [0.215, 0.19], C.suit, C.suitLine);
+    // head: mostly the top of the cap, with the goggles showing under its rim
+    const hq = pr(R.head.c), ha = 0.385 * hq[2], hb = 0.54 * hq[2], hl = LW * hq[2];
+    ctx.beginPath(); ctx.ellipse(hq[0], hq[1], ha + hl, hb + hl, 0, 0, TAU); ctx.fillStyle = C.capLine; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(hq[0], hq[1], ha, hb, 0, 0, TAU); ctx.fillStyle = C.cap; ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.ellipse(hq[0], hq[1], ha, hb, 0, 0, TAU); ctx.clip();
+    ctx.beginPath(); ctx.ellipse(hq[0], hq[1] - 0.62 * hb, ha * 1.45, hb * 1.10, 0, 0, TAU); ctx.rect(hq[0] - 2 * ha, hq[1] - 2 * hb, 4 * ha, 4 * hb);
+    ctx.fillStyle = C.skin; ctx.fill('evenodd');
+    ctx.beginPath(); ctx.ellipse(hq[0], hq[1] - 0.62 * hb, ha * 1.45, hb * 1.10, 0, 0.3, Math.PI - 0.3); ctx.lineWidth = hl; ctx.strokeStyle = C.capLine; ctx.stroke();
+    for (const sgn of [-1, 1]) {      // cap marks on the sides of the cap, seen nearly edge on
+      ctx.save(); ctx.transform(0, 0.62 * ha, -sgn * 0.22 * ha, 0, hq[0] + sgn * 0.76 * ha, hq[1] - 0.12 * hb); capMark(ctx); ctx.restore();
+    }
+    ctx.beginPath(); ctx.moveTo(hq[0], hq[1] - hb); ctx.lineTo(hq[0], hq[1] + 0.47 * hb); ctx.lineWidth = hl * 0.8; ctx.strokeStyle = 'rgba(128,151,177,0.55)'; ctx.stroke();
+    ctx.restore();
+    ctx.lineCap = 'round'; ctx.strokeStyle = C.goggle; ctx.lineWidth = 0.075 * hq[2];
+    for (const sgn of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hq[0] + sgn * 0.52 * ha, hq[1] + 0.76 * hb); ctx.quadraticCurveTo(hq[0] + sgn * 0.84 * ha, hq[1] + 0.70 * hb, hq[0] + sgn * 0.90 * ha, hq[1] + 0.42 * hb); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(hq[0] - 0.12 * ha, hq[1] + 0.77 * hb); ctx.lineTo(hq[0] + 0.12 * ha, hq[1] + 0.77 * hb); ctx.lineWidth = 0.05 * hq[2]; ctx.stroke();
+    for (const sgn of [-1, 1]) {
+      ctx.beginPath(); ctx.ellipse(hq[0] + sgn * 0.36 * ha, hq[1] + 0.78 * hb, 0.28 * ha, 0.15 * hb, 0, 0, TAU); ctx.fillStyle = C.goggle; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(hq[0] + sgn * 0.36 * ha, hq[1] + 0.79 * hb, 0.19 * ha, 0.085 * hb, 0, 0, TAU); ctx.fillStyle = C.lens; ctx.fill();
+    }
+    obs.push([hq[0], hq[1], hb]);
+    layer(2);
+
+    // water in front tints whatever is under the surface
+    g = ctx.createLinearGradient(0, hy, 0, hy + 4 * k);
+    g.addColorStop(0, '#dff1fa'); g.addColorStop(1, '#bfe1f5');
+    ctx.globalCompositeOperation = 'multiply'; water(); ctx.fillStyle = g; ctx.fill();
+    ctx.globalCompositeOperation = 'source-over'; water(); ctx.fillStyle = 'rgba(80,175,235,0.13)'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, ys(0)); for (let x = 6; x <= W + 6; x += 6) ctx.lineTo(x, ys(x));
+    const lwS = Math.max(0.035 * k, 1.6);
+    ctx.lineWidth = lwS * 2.5; ctx.strokeStyle = 'rgba(255,255,255,0.24)'; ctx.stroke();
+    ctx.lineWidth = lwS; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.stroke();
+    // splash where a hand goes in
+    for (const ev of S.ev.entry) {
+      const age = st.tau - ev.tau;
+      if (age < 0 || age > 0.5) continue;
+      const q0 = pr([1.95 - (st.X - ev.X), 0, ev.z]), q = [q0[0], ys(q0[0]), q0[2]], fo = 1 - age / 0.5;
+      ctx.beginPath(); ctx.ellipse(q[0], q[1], (0.22 + 0.5 * age) * q[2], (0.05 + 0.03 * fo) * q[2], 0, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + (0.7 * fo).toFixed(3) + ')'; ctx.fill();
+      for (let j = 0; j < 7; j++) {
+        const n = ev.k * 17 + j * 3.3, vx = lerp(-1.1, 1.1, rnd(n)), vy = lerp(1.0, 2.4, rnd(n + 1));
+        const py = vy * age - 4.6 * age * age;
+        if (py < -0.02) continue;
+        ctx.beginPath(); ctx.arc(q[0] + vx * age * q[2], q[1] - py * q[2], (0.03 + 0.035 * rnd(n + 2)) * (0.5 + 0.5 * fo) * q[2], 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + (0.95 * fo).toFixed(3) + ')'; ctx.fill();
+      }
+    }
+    return { k, pr, hq };
+  }
+
+  // ------------------------------------------------------------------
+  // Top view: looking straight down, swimming to the right along the black line.
+  // ------------------------------------------------------------------
+  const TV = { VW: 10.6, cx: -1.55 };
+  function drawTop(R, S, st, obs) {
+    const cfg = S.cfg, k = W / TV.VW, V = V0 * cfg.speed;
+    const pr = (p) => [W / 2 + (p[0] - TV.cx) * k, H / 2 - p[2] * k, k];
+    const xl = TV.cx - W / 2 / k, xr = TV.cx + W / 2 / k, zt = H / 2 / k;
+    const sub = (y) => ramp(-y, 0.0, 0.45);                      // how far under the water a part is
+    // everything is worked out first, because the shadow on the floor is drawn before the swimmer
+    const legs = [R.legL, R.legR].map((Lg) => Lg.map(pr));
+    const arms = [R.armL, R.armR].map((a) => {
+      const s = pr(a.s), e = pr(a.e), w = pr(a.w), h = pr(a.h);
+      const yu = (a.s[1] + a.e[1]) / 2, yf = (a.e[1] + a.h[1]) / 2, du = yu < -0.10, df = yf < -0.10;
+      const parts = du === df ? [{ deep: du, pts: [s, e, w, h], rad: ARM_R, y: (yu + yf) / 2 }] : [{ deep: du, pts: [s, e], rad: ARM_R.slice(0, 2), y: yu }, { deep: df, pts: [e, w, h], rad: ARM_R.slice(1), y: yf }];
+      return { s, e, parts, ys: a.s[1] };
+    });
+    const edge = (sgn) => R.torso.map((t) => { const hw = Math.hypot(t.w / 2 * Math.cos(t.r), t.d / 2 * Math.sin(t.r)); return pr([t.c[0] - Math.sin(t.th) * sgn * hw, 0, t.c[2] + Math.cos(t.th) * sgn * hw]); });
+    const ring = edge(1).concat(edge(-1).reverse());
+    const torsoPath = () => {
+      const n = ring.length; ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const p0 = ring[i], p1 = ring[(i + 1) % n], p2 = ring[(i + 2) % n];
+        if (i === 0) ctx.moveTo((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2);
+        ctx.quadraticCurveTo(p1[0], p1[1], (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2);
+      }
+      ctx.closePath();
+    };
+    const hq = pr(R.head.c), HA = 0.64 * k, HB = 0.43 * k;
+
+    // floor
+    let g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#6fc3ee'); g.addColorStop(0.5, '#62b9ea'); g.addColorStop(1, '#54aee6');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // shadow of the swimmer on the floor
+    ctx.save(); ctx.translate(0.30 * k, 0.50 * k);
+    const sh = '#4fa4de';
+    for (const q of legs) limb(null, q, LEG_R, sh, sh);
+    for (const a of arms) for (const p of a.parts) limb(null, p.pts, p.rad, sh, sh);
+    torsoPath(); ctx.fillStyle = sh; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(hq[0], hq[1], HA, HB, -R.head.th, 0, TAU); ctx.fill();
+    ctx.restore();
+    // tile joints, and the black line down the middle of the lane
+    ctx.fillStyle = 'rgba(0,43,84,0.085)';
+    const tile = 1.6, off = st.X % tile;
+    for (let x = Math.floor(xl / tile) * tile - off; x < xr + tile; x += tile) ctx.fillRect(W / 2 + (x - TV.cx) * k, 0, Math.max(1, 0.04 * k), H);
+    for (let z = -Math.ceil(zt / tile) * tile + tile / 2; z < zt; z += tile) ctx.fillRect(0, H / 2 - z * k, W, Math.max(1, 0.04 * k));
+    ctx.fillStyle = 'rgba(0,43,84,0.36)'; ctx.fillRect(0, H / 2 - 0.36 * k, W, 0.72 * k);
+    // ripples of light on the floor
+    ctx.lineWidth = 0.07 * k; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+    for (let j = 0; j < 8; j++) {
+      const zb = (j - 3.5) * 0.95;
+      ctx.beginPath();
+      for (let x = xl; x <= xr + 0.2; x += 0.2) {
+        const xw = x + st.X, z = zb + 0.22 * Math.sin(0.9 * xw + j * 1.9 + 0.6 * st.tau) + 0.11 * Math.sin(2.3 * xw - 0.9 * st.tau + j);
+        if (x === xl) ctx.moveTo(W / 2 + (x - TV.cx) * k, H / 2 - z * k); else ctx.lineTo(W / 2 + (x - TV.cx) * k, H / 2 - z * k);
+      }
+      ctx.stroke();
+    }
+
+    // ---- swimmer, deepest parts first
+    const armPart = (p) => { const s = sub(p.y + 0.15); limb(obs, p.pts, p.rad, wet(C.skin, s), wet(C.skinLine, s)); };
+    for (const a of arms) for (const p of a.parts) if (p.deep) armPart(p);
+    for (const q of legs) {
+      limb(obs, q, LEG_R, wet(C.skin, 0.85), wet(C.skinLine, 0.85));
+      limb(null, [q[0], mid2(q[0], q[1], 0.58)], [0.29, 0.245], wet(C.suit, 0.6), wet(C.suitLine, 0.6));
+    }
+    const nq = pr(R.neck);
+    limb(null, [nq, mid2(nq, hq, 0.6)], [0.22, 0.20], wet(C.skin, 0.25), wet(C.skinLine, 0.25));
+    torsoPath(); ctx.fillStyle = wet(C.suit, 0.35); ctx.fill();
+    ctx.lineWidth = LW * 2 * k; ctx.lineJoin = 'round'; ctx.strokeStyle = wet(C.suitLine, 0.35); ctx.stroke();
+    // side stripes: as the body rolls, one slides onto the back and the other goes under
+    ctx.save(); torsoPath(); ctx.clip();
+    for (const sgn of [1, -1]) {
+      const al = sgn * 78 * DEG;
+      ctx.beginPath();
+      for (let i = 1; i <= 4; i++) { const t = R.torso[i], o = t.w / 2 * Math.sin(al + t.r), q = pr([t.c[0] - Math.sin(t.th) * o, 0, t.c[2] + Math.cos(t.th) * o]); if (i === 1) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]); }
+      ctx.globalAlpha = ramp(Math.cos(al + R.roll), -0.05, 0.25);
+      ctx.lineWidth = 0.07 * k; ctx.lineCap = 'round'; ctx.strokeStyle = wet(C.stripe, 0.3); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.restore();
+    for (const t of R.torso) obs.push(pr(t.c).slice(0, 2).concat([t.w / 2 * k]));
+    for (const a of arms) limb(null, [a.s, mid2(a.s, a.e, 0.42)], [0.215, 0.19], wet(C.suit, sub(a.ys + 0.2) * 0.6), wet(C.suitLine, sub(a.ys + 0.2) * 0.6));
+
+    // ---- water surface: wake from the shoulders, rings where the hands go in, foam at the feet
+    ctx.lineCap = 'round';
+    for (const sgn of [1, -1]) {
+      ctx.beginPath();
+      for (let a = 0; a <= 1.5; a += 0.06) {
+        const x = 0.2 - V * a, z = lat(cfg, st.ph - a * cfg.tempo / TC, 0.05) + sgn * (0.80 + 0.42 * a);
+        if (a === 0) ctx.moveTo(W / 2 + (x - TV.cx) * k, H / 2 - z * k); else ctx.lineTo(W / 2 + (x - TV.cx) * k, H / 2 - z * k);
+      }
+      const gw = ctx.createLinearGradient(W / 2 + (0.2 - TV.cx) * k, 0, W / 2 + (0.2 - V * 1.5 - TV.cx) * k, 0);
+      gw.addColorStop(0, 'rgba(255,255,255,0.40)'); gw.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.lineWidth = 0.05 * k; ctx.strokeStyle = gw; ctx.stroke();
+    }
+    for (const ev of S.ev.entry) {
+      const age = st.tau - ev.tau;
+      if (age < 0 || age > 1.5) continue;
+      const x = W / 2 + (2.0 - (st.X - ev.X) - TV.cx) * k, y = H / 2 - ev.z * k;
+      for (const d of [0, 0.22]) {
+        const a = age - d; if (a < 0) continue;
+        ctx.beginPath(); ctx.arc(x, y, (0.14 + 0.62 * a) * k, 0, TAU);
+        ctx.lineWidth = 0.045 * k; ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 * Math.pow(1 - a / 1.5, 1.5)).toFixed(3) + ')'; ctx.stroke();
+      }
+      if (age < 0.4) for (let j = 0; j < 6; j++) {
+        const n = ev.k * 17 + j * 3.3, an = TAU * rnd(n), d = (0.15 + 1.1 * age) * (0.5 + 0.5 * rnd(n + 1)) * k;
+        ctx.beginPath(); ctx.arc(x + Math.cos(an) * d, y + Math.sin(an) * d, (0.03 + 0.04 * rnd(n + 2)) * k, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + (0.9 * (1 - age / 0.4)).toFixed(3) + ')'; ctx.fill();
+      }
+    }
+    for (let j = 0; j < 26; j++) {
+      const a = 0.9 * rnd(j * 1.7 + 3), tA = st.tau - a, seed = Math.floor(tA * 9 + j * 0.37), phe = st.ph - a * cfg.tempo / TC;
+      const x = -5.35 - V * a + 0.25 * (rnd(seed + j) - 0.5), z = lat(cfg, phe, -5.4) + 0.55 * (rnd(seed * 1.3 + j * 2.1) - 0.5);
+      ctx.beginPath(); ctx.arc(W / 2 + (x - TV.cx) * k, H / 2 - z * k, (0.05 + 0.07 * rnd(j + 11)) * k, 0, TAU);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.55 * (1 - a / 0.9)).toFixed(3) + ')'; ctx.fill();
+    }
+
+    // ---- head: the back of the cap, with the goggle strap across it
+    ctx.save(); ctx.translate(hq[0], hq[1]); ctx.rotate(-R.head.th);
+    ctx.beginPath(); ctx.ellipse(0, 0, HA + LW * k, HB + LW * k, 0, 0, TAU); ctx.fillStyle = C.capLine; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 0, HA, HB, 0, 0, TAU); ctx.fillStyle = C.cap; ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, HA, HB, 0, 0, TAU); ctx.clip();
+    ctx.beginPath(); ctx.ellipse(0.50 * HA, 0, HA * 1.22, HB * 1.5, 0, 0, TAU); ctx.rect(-2 * HA, -2 * HB, 4 * HA, 4 * HB);
+    ctx.fillStyle = wet(C.skin, 0.15); ctx.fill('evenodd');
+    ctx.beginPath(); ctx.ellipse(0.50 * HA, 0, HA * 1.22, HB * 1.5, 0, Math.PI * 0.62, Math.PI * 1.38); ctx.lineWidth = LW * k; ctx.strokeStyle = C.capLine; ctx.stroke();
+    for (const sgn of [-1, 1]) {      // cap marks on the left and right of the cap, tops toward the crown
+      ctx.save(); ctx.transform(0, sgn * 0.36 * HA, -0.62 * HA, 0, -0.16 * HA, sgn * 0.60 * HB); capMark(ctx); ctx.restore();
+    }
+    ctx.beginPath(); ctx.moveTo(0.30 * HA, -HB); ctx.quadraticCurveTo(0.08 * HA, 0, 0.30 * HA, HB);
+    ctx.lineWidth = 0.085 * k; ctx.strokeStyle = C.goggle; ctx.stroke();
+    ctx.restore();
+    for (const sgn of [-1, 1]) { ctx.beginPath(); ctx.ellipse(0.36 * HA, sgn * 0.93 * HB, 0.16 * HA, 0.10 * HB, 0, 0, TAU); ctx.fillStyle = C.goggle; ctx.fill(); }
+    ctx.restore();
+    obs.push([hq[0], hq[1], HA]);
+    // bow wave in front of the cap
+    { const c = Math.cos(R.head.th), s = Math.sin(R.head.th), bx = hq[0] + c * 0.80 * k, by = hq[1] - s * 0.80 * k;
+      ctx.beginPath(); ctx.ellipse(bx - c * 0.42 * k, by + s * 0.42 * k, 0.50 * k, 0.56 * k, -R.head.th, -0.95, 0.95);
+      ctx.lineWidth = 0.05 * k; ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.stroke(); }
+    for (const a of arms) for (const p of a.parts) if (!p.deep) armPart(p);
+    return { k, pr, hq };
+  }
+
+  // ------------------------------------------------------------------
+  // One frame
+  // ------------------------------------------------------------------
+  function render(tLoop) {
+    if (!ctx || !W) return;
+    const { i: si, S, t } = locate(tLoop);
+    const st = stateAt(S, t), cfg = S.cfg, R = rig(st, cfg), obs = [];
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.setLineDash([]);
+    const VV = VIEW === 'front' ? drawFront(R, S, st, obs) : drawTop(R, S, st, obs);
+    const k = VV.k, toS = (x, y) => [x, y], P2 = (p) => { const q = VV.pr(p); return [q[0], q[1]]; };
+
+    // ---------------- labels (screen space) ----------------
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const fs = clamp(W / 32, 11, 16);
+    const A = S.kind === 'bad' ? '#b45309' : '#166534';
+    const gap = Math.max(7, fs * 0.6);
+    const vis = (t0, t1) => ramp(t, t0, t0 + 0.3) * (1 - ramp(t, t1 - 0.3, t1));
+    const measure = (text) => {
+      ctx.font = '600 ' + fs + 'px ' + FONT;
+      const lines = text.split('\n'), lh = fs * 1.3, phh = fs * 0.55;
+      const tw = Math.max.apply(null, lines.map((l) => ctx.measureText(l).width));
+      return { lines, lh, phh, w: tw + fs * 1.6, h: lines.length * lh + phh * 2 };
+    };
+    // a label whose top-left corner wants to be at (x, y); it is always kept inside the stage
+    const placed = [];
+    const box = (m, x, y, al) => {
+      x = clamp(x, 6, Math.max(6, W - m.w - 6)); y = clamp(y, 6, Math.max(6, H - m.h - 6));
+      placed.push({ x, y, w: m.w, h: m.h, al });
+      y += (1 - al) * 6;
+      ctx.font = '600 ' + fs + 'px ' + FONT;
+      ctx.globalAlpha = al;
+      ctx.beginPath(); rr(ctx, x, y, m.w, m.h, fs * 0.6);
+      ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,43,84,0.18)'; ctx.stroke();
+      ctx.fillStyle = '#002B54'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+      m.lines.forEach((l, n) => ctx.fillText(l, x + m.w / 2, y + m.phh + m.lh * (n + 0.5)));
+      ctx.globalAlpha = 1;
+      return { x, y, w: m.w, h: m.h };
+    };
+    // line from the nearest edge of a label to a point on the swimmer (screen px)
+    const leader = (bx, p, al) => {
+      const qx = clamp(p[0], bx.x + 10, bx.x + bx.w - 10), qy = clamp(p[1], bx.y, bx.y + bx.h);
+      const ex = p[0] < bx.x ? bx.x : p[0] > bx.x + bx.w ? bx.x + bx.w : qx;
+      ctx.globalAlpha = al;
+      ctx.beginPath(); ctx.moveTo(ex, qy); ctx.lineTo(p[0], p[1]);
+      ctx.lineWidth = 1.6; ctx.strokeStyle = A; ctx.stroke();
+      // a slow ring that draws the eye to the spot being pointed at
+      const u = frac(t / 1.5);
+      ctx.globalAlpha = al * 0.6 * (1 - u);
+      ctx.beginPath(); ctx.arc(p[0], p[1], 4 + 10 * u, 0, TAU); ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.globalAlpha = al;
+      ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.lineWidth = 2; ctx.stroke();
+      ctx.globalAlpha = 1;
+    };
+    const dashed = (a, b, col, al, wpx) => {
+      const p = toS(a[0], a[1]), q = toS(b[0], b[1]);
+      ctx.globalAlpha = al; ctx.setLineDash([7, 6]); ctx.lineWidth = wpx || 2; ctx.strokeStyle = col; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+    };
+    const arrow = (a, b, al, bend) => {
+      const p = toS(a[0], a[1]), q = toS(b[0], b[1]);
+      const mx = (p[0] + q[0]) / 2 + (bend || 0) * (q[1] - p[1]), my = (p[1] + q[1]) / 2 - (bend || 0) * (q[0] - p[0]);
+      ctx.globalAlpha = al; ctx.lineWidth = 2.6; ctx.strokeStyle = A; ctx.fillStyle = A; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(mx, my, q[0], q[1]); ctx.stroke();
+      const an = Math.atan2(q[1] - my, q[0] - mx), hs = 8;
+      ctx.beginPath(); ctx.moveTo(q[0] + hs * 0.5 * Math.cos(an), q[1] + hs * 0.5 * Math.sin(an));
+      ctx.lineTo(q[0] - hs * Math.cos(an - 0.5), q[1] - hs * Math.sin(an - 0.5));
+      ctx.lineTo(q[0] - hs * Math.cos(an + 0.5), q[1] - hs * Math.sin(an + 0.5)); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+    };
+    // lowest screen point of some body parts between two screen x positions
+    const lowestIn = (parts, x0, x1) => {
+      let m = -1e9;
+      for (const [pts, rad] of parts) for (let n = 0; n < pts.length - 1; n++) for (let u = 0; u <= 1.001; u += 0.125) {
+        const q = toS(lerp(pts[n][0], pts[n + 1][0], u), lerp(pts[n][1], pts[n + 1][1], u)), r = lerp(rad[n], rad[n + 1], u) * k;
+        if (q[0] + r >= x0 && q[0] - r <= x1) m = Math.max(m, q[1] + r);
+      }
+      return m;
+    };
+    const highIn = (x0, x1) => { let m = 1e9; for (const o of obs) if (o[0] + o[2] >= x0 && o[0] - o[2] <= x1) m = Math.min(m, o[1] - o[2]); return m; };
+    const lowIn = (x0, x1) => { let m = -1e9; for (const o of obs) if (o[0] + o[2] >= x0 && o[0] - o[2] <= x1) m = Math.max(m, o[1] + o[2]); return m; };
+    // A label above or below the swimmer, pointing at a spot on screen. It starts beside the spot and
+    // slides sideways until it clears the body, the stage edge and the labels already placed.
+    const lab = (key, p, side, al, o) => {
+      if (al <= 0) return;
+      o = o || {};
+      const m = measure(strings[key] || '');
+      const chipEdge = fs * 2.7 + 6;
+      const fits = (x, y) => y >= 6 && y + m.h <= H - 6 && !(x < chipEdge && y < chipEdge) && !placed.some((b) => x < b.x + b.w + 6 && x + m.w + 6 > b.x && y < b.y + b.h + 6 && y + m.h + 6 > b.y);
+      const yAt = (x) => (side === 'above' ? Math.min(highIn(x - 4, x + m.w + 4), p[1]) - gap * (o.gap || 1.4) - m.h : Math.max(lowIn(x - 4, x + m.w + 4), p[1]) + gap * (o.gap || 1.4));
+      const x0 = clamp(p[0] - m.w * (0.5 - (o.dx || 0)), 6, Math.max(6, W - m.w - 6));
+      let bx = x0, by = yAt(x0), found = fits(bx, by);
+      for (let n = 1; n <= 60 && !found; n++) for (const d of (o.slide ? [o.slide] : [1, -1])) {
+        const x = x0 + d * n * 8;
+        if (x < 6 || x > W - m.w - 6) continue;
+        const y = yAt(x);
+        if (fits(x, y)) { bx = x; by = y; found = true; break; }
+      }
+      leader(box(m, bx, by, al), p, al);
+    };
+    const fixed = (key, fx, fy, p, al) => { if (al > 0) { const m = measure(strings[key] || ''); leader(box(m, fx * W - m.w / 2, fy * H - m.h / 2, al), p, al); } };
+    const curve = (pts, col, al, wpx, dash) => {
+      ctx.globalAlpha = al; ctx.setLineDash(dash || []); ctx.lineWidth = wpx; ctx.strokeStyle = col; ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+      ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+    };
+    const a1 = vis(S.tHold0 + 0.15, S.tHold1 + 0.1), a2 = vis(S.tHold0 + 1.0, S.tHold1 + 0.1);
+    const aS = S.sc.slow ? pulse(st.ph, S.sc.slow[0] + 0.02, S.sc.slow[0] + 0.10, S.sc.slow[1] - 0.06, S.sc.slow[1] + 0.02) : 0;
+
+    if (TOPIC_NAME === 'roll') {
+      const sL = P2(R.armL.s), sR = P2(R.armR.s), dx = sL[0] - sR[0], dy = sL[1] - sR[1], n = Math.hypot(dx, dy) || 1, ext = 1.2 * k;
+      const e0 = [sR[0] - dx / n * ext, sR[1] - dy / n * ext], e1 = [sL[0] + dx / n * ext, sL[1] + dy / n * ext];
+      if (S.kind === 'bad') {
+        if (a1 > 0) dashed(e0, e1, '#ffffff', a1 * 0.95, 2);
+        lab('b1', [sR[0], sR[1] - 0.22 * k], 'above', a1, { dx: -0.3 });
+        lab('b2', P2(R.armL.h), 'above', a2, { dx: -0.25 });
+      } else {
+        if (a1 > 0) {
+          dashed(e0, e1, '#ffffff', a1 * 0.95, 2);
+          arrow([e1[0] + 0.10 * k, e1[1] + 0.55 * k], [e1[0] - 0.02 * k, e1[1] - 0.25 * k], a1, 0.22);     // this shoulder comes up
+          arrow([e0[0] - 0.10 * k, e0[1] - 0.55 * k], [e0[0] + 0.02 * k, e0[1] + 0.25 * k], a1, 0.22);     // this one goes down
+        }
+        lab('g1', [sL[0] + 0.05 * k, sL[1] + 0.20 * k], 'below', a1, { dx: 0.3 });
+        lab('g2', [VV.hq[0], VV.hq[1] - 0.50 * k], 'above', a2, { dx: -0.3 });
+        if (aS > 0) { dashed(e0, e1, '#ffffff', aS * 0.95, 2); fixed('g3', 0.5, 0.90, [VV.hq[0], VV.hq[1] + 0.75 * k], aS); }
+      }
+    } else {
+      const spine = [R.head.c, R.neck].concat(R.torso.slice(1).map((s) => s.c), [1, 2, 3].map((i) => mid2(R.legL[i], R.legR[i], 0.5))).map(P2);
+      const front = R.armL.h[0] > R.armR.h[0] ? R.armL : R.armR, hp = P2(front.h), up = hp[1] < H / 2;
+      if (S.kind === 'bad') {
+        if (a2 > 0) curve(spine, '#b45309', a2, 3, [7, 5]);
+        lab('b1', hp, up ? 'above' : 'below', a1, { dx: -0.1 });
+        lab('b2', P2(mid2(R.legL[1], R.legR[1], 0.5)), up ? 'below' : 'above', a2, { dx: 0.1 });
+      } else {
+        if (a1 > 0) for (const sgn of [1, -1]) curve([P2([0.3, 0, sgn * 0.66]), P2([3.7, 0, sgn * 0.66])], '#166534', a1 * 0.95, 2.5, [7, 5]);
+        lab('g1', hp, up ? 'above' : 'below', a1, { dx: -0.35 });
+        if (a2 > 0) curve([P2([-5.6, 0, 0]), P2([1.5, 0, 0])], '#ffffff', a2 * 0.9, 2, [7, 6]);
+        lab('g2', P2([-1.15, 0, 0]), up ? 'below' : 'above', a2, { dx: 0 });
+        if (aS > 0) { curve([P2([-5.6, 0, 0]), P2([1.5, 0, 0])], '#ffffff', aS * 0.9, 2, [7, 6]); fixed('g3', 0.26, 0.86, P2([-2.6, 0, -0.3]), aS); }
+      }
+    }
+
+    // part chip
+    {
+      const al = ramp(t, 0.05, 0.4) * (1 - ramp(t, S.dur - 0.35, S.dur - 0.05));
+      const txt = (si === 0 ? strings.ch1 : strings.ch2) || '';
+      ctx.font = '700 ' + fs + 'px ' + FONT;
+      const tw = ctx.measureText(txt).width, hh = fs * 2.0, full = tw + fs * 2.9, x = fs * 0.7, y = fs * 0.7;
+      // the words give way (down to just the icon) on a narrow stage or where a label needs the space
+      let room = W < 440 ? 0 : 1;
+      for (const b of placed) if (b.x < x + full + 8 && b.y < y + hh + 6) room = Math.min(room, 1 - b.al);
+      const ww = lerp(hh, full, room);
+      ctx.globalAlpha = al;
+      ctx.beginPath(); rr(ctx, x, y, ww, hh, hh / 2); ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,43,84,0.18)'; ctx.stroke();
+      const cxi = x + hh / 2, cyi = y + hh / 2, ri = hh * 0.30;
+      ctx.beginPath(); ctx.arc(cxi, cyi, ri, 0, TAU); ctx.fillStyle = A; ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.6, fs * 0.14); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      if (si === 0) { ctx.moveTo(cxi, cyi - ri * 0.5); ctx.lineTo(cxi, cyi + ri * 0.08); ctx.moveTo(cxi, cyi + ri * 0.5); ctx.lineTo(cxi, cyi + ri * 0.52); }
+      else { ctx.moveTo(cxi - ri * 0.45, cyi + ri * 0.02); ctx.lineTo(cxi - ri * 0.1, cyi + ri * 0.38); ctx.lineTo(cxi + ri * 0.48, cyi - ri * 0.34); }
+      ctx.stroke();
+      if (room > 0.02) {
+        ctx.save(); ctx.beginPath(); ctx.rect(x, y, ww - fs * 0.5, hh); ctx.clip();
+        ctx.globalAlpha = al * room; ctx.fillStyle = '#002B54'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(txt, x + hh * 0.92, cyi + 0.5);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // soft fade between the two parts
+    const fd = Math.max(1 - ramp(t, 0, FADE), ramp(t, S.dur - FADE, S.dur));
+    if (fd > 0) { ctx.fillStyle = 'rgba(232,243,250,' + fd.toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+  }
+
+  function rr(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+  }
+
+  function captionKey(tLoop) {
+    const { S, t } = locate(tLoop);
+    const n = t < S.tm.cue ? 1 : t < S.tHold1 + 0.2 ? 2 : 3;
+    return (S.kind === 'bad' ? 'capB' : 'capG') + n;
+  }
+
+  window.SwimAnim = {
+    TOTAL, starts, scenes, topic: TOPIC_NAME,
+    attach(canvas) { cv = canvas; ctx = cv.getContext('2d'); FONT = getComputedStyle(document.body).fontFamily || 'sans-serif'; this.resize(); },
+    resize() {
+      if (!cv) return;
+      const r = cv.getBoundingClientRect();
+      W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
+      dpr = Math.min(3, window.devicePixelRatio || 1);
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    },
+    setStrings(s) { strings = s || {}; },
+    render, locate, captionKey,
+    debug: { rig: (st, S) => rig(st, S.cfg), stateAt },
+  };
+})();
+
+  },
+};
+</script>
+<script>
+(() => {
+  'use strict';
+  // The catalog: every skill, its stroke, and which drawing engine plays it. New strokes are added here.
+  const STROKES = ['free', 'back', 'breast'];
+  const LIST = [
+    { id: 'breath', eng: 'breath', stroke: 'free' }, { id: 'head', eng: 'side', stroke: 'free' }, { id: 'kick', eng: 'side', stroke: 'free' },
+    { id: 'arms', eng: 'side', stroke: 'free' }, { id: 'roll', eng: 'space', stroke: 'free' }, { id: 'snake', eng: 'space', stroke: 'free' },
+  ];
+  const U = {"en": {"home": "Swim skills", "free": "Freestyle", "back": "Backstroke", "breast": "Breaststroke", "soon": "Coming soon", "habit": "Habit", "fix": "Fix", "more": "More", "next": "Next", "play": "Play", "pause": "Pause", "language": "Language", "all": "All skills"}, "ko": {"home": "수영 기술", "free": "자유형", "back": "배영", "breast": "평영", "soon": "준비 중이에요", "habit": "지금", "fix": "이렇게", "more": "더 보기", "next": "다음", "play": "재생", "pause": "일시정지", "language": "언어", "all": "전체 보기"}};          // interface words
+  const S = {"breath": {"en": {"m1": "Head lifts up\nto breathe", "m2": "Hips and legs sink", "f0": "Blow bubbles\nunderwater", "f1": "Turn your head\nwith your body", "f2": "One goggle stays\nin the water", "f3": "Body stays flat", "aria": "Animation of a swimmer seen from the side. First the swimmer lifts the head to breathe, and the hips and legs sink. Then the swimmer turns the head to the side with the body, keeping one goggle in the water, and the body stays flat.", "title": "Breathe to the side", "c1": "Blow bubbles in the water", "c2": "Turn your head with your body", "c3": "Keep one goggle in", "drill": "One-arm kickboard, breathe to the side"}, "ko": {"m1": "숨 쉴 때\n머리를 들어요", "m2": "엉덩이와 다리가\n가라앉아요", "f0": "물속에서\n숨을 내쉬어요", "f1": "몸과 함께\n고개를 돌려요", "f2": "물안경 한쪽은\n물속에", "f3": "몸이 수평이에요", "aria": "옆에서 본 수영하는 사람의 애니메이션. 먼저 숨을 쉬려고 머리를 들어서 엉덩이와 다리가 가라앉습니다. 그다음 몸과 함께 고개를 옆으로 돌려 물안경 한쪽을 물속에 둔 채 숨을 쉬고, 몸은 수평을 유지합니다.", "title": "옆으로 숨쉬기", "c1": "물속에서 숨 내쉬기", "c2": "몸과 함께 고개 돌리기", "c3": "물안경 한쪽은 물속에", "drill": "한 팔 킥보드로 옆으로 숨쉬기"}}, "head": {"en": {"b1": "Eyes look\nforward", "b2": "Hips and legs drop", "g1": "Look at the\npool floor", "g2": "Water at the top\nof your head", "g3": "Hips and heels\nstay up", "aria": "Animation of a swimmer seen from the side. First the swimmer looks forward, the head lifts, and the hips and legs drop. Then the swimmer looks down at the pool floor and the body floats flat.", "title": "Eyes down", "c1": "Look at the pool floor", "c2": "Long neck", "c3": "Water at the top of your head", "drill": "Push off and glide, eyes down"}, "ko": {"b1": "앞을\n보고 있어요", "b2": "엉덩이와 다리가\n가라앉아요", "g1": "수영장 바닥을\n봐요", "g2": "물이 머리\n꼭대기에 닿아요", "g3": "엉덩이와 발뒤꿈치가\n떠 있어요", "aria": "옆에서 본 수영하는 사람의 애니메이션. 먼저 앞을 봐서 머리가 들리고 엉덩이와 다리가 가라앉습니다. 그다음 수영장 바닥을 내려다보고 몸이 수평으로 뜹니다.", "title": "시선은 바닥으로", "c1": "수영장 바닥 보기", "c2": "목은 길게", "c3": "물이 머리 꼭대기에", "drill": "벽 차고 미끄러지며 바닥 보기"}}, "kick": {"en": {"b1": "Knees bend\ntoo much", "b2": "Feet come out\nof the water", "g1": "Kick from\nthe hips", "g2": "Long legs,\npointed toes", "g3": "Small, fast kicks", "aria": "Animation of a swimmer with a kickboard seen from the side. First the knees bend a lot like riding a bike, the feet come out of the water, and the swimmer barely moves. Then the swimmer kicks from the hips with long legs and pointed toes and moves well.", "title": "Kick from the hips", "c1": "Long legs", "c2": "Pointed toes, loose ankles", "c3": "Small, fast kicks", "drill": "Kickboard kick, make the water bubble"}, "ko": {"b1": "무릎을 너무\n많이 굽혀요", "b2": "발이 물 밖으로\n나와요", "g1": "엉덩이부터\n차요", "g2": "다리는 길게,\n발끝은 쭉", "g3": "작고 빠르게 차요", "aria": "옆에서 본 킥보드를 잡은 수영하는 사람의 애니메이션. 먼저 자전거를 타듯이 무릎을 많이 굽히고 발이 물 밖으로 나오며 거의 나아가지 않습니다. 그다음 다리를 길게 펴고 엉덩이부터 차서 잘 나아갑니다.", "title": "엉덩이부터 차기", "c1": "다리는 길게", "c2": "발끝은 쭉, 발목은 부드럽게", "c3": "작고 빠르게", "drill": "킥보드 발차기, 물이 보글보글"}}, "arms": {"en": {"b1": "Both arms wait\nby the hips", "b2": "Nothing in front\nto hold you up", "g1": "One arm always\nreaches in front", "g2": "Now there is\ntime to breathe", "g3": "Hands swap\nat the front", "aria": "Animation of a swimmer seen from the side. First both arms rest by the hips between strokes, nothing is in front, and the head lifts to breathe. Then one arm always reaches in front while the other pulls, and the swimmer breathes to the side.", "title": "One arm in front", "c1": "One arm stays in front", "c2": "Wait for the other hand", "c3": "Breathe while you reach", "drill": "Catch-up with a kickboard"}, "ko": {"b1": "두 팔이 엉덩이\n옆에서 쉬어요", "b2": "앞에서 받쳐 주는\n팔이 없어요", "g1": "한 팔은 항상\n앞으로 뻗어요", "g2": "이제 숨 쉴\n시간이 있어요", "g3": "손은 앞에서\n바꿔요", "aria": "옆에서 본 수영하는 사람의 애니메이션. 먼저 팔을 젓는 사이에 두 팔이 엉덩이 옆에서 쉬고, 앞에 뻗은 팔이 없어서 숨을 쉬려고 머리를 듭니다. 그다음 한 팔이 당기는 동안 다른 팔은 항상 앞으로 뻗고, 옆으로 숨을 쉽니다.", "title": "한 팔은 항상 앞에", "c1": "한 팔은 앞에 두기", "c2": "다른 손이 올 때까지 기다리기", "c3": "뻗은 채로 숨쉬기", "drill": "킥보드 캐치업"}}, "roll": {"en": {"b1": "Shoulders\nstay flat", "b2": "Arms swing\nout wide", "g1": "One shoulder up,\none shoulder down", "g2": "Head stays still", "g3": "Roll to one side,\nthen the other", "aria": "Animation of a swimmer seen from the front, coming toward the viewer. First the shoulders stay flat and the arms swing out wide. Then the body rolls from side to side with every stroke: one shoulder comes up while the other goes down, and the head stays still.", "title": "Roll side to side", "c1": "Roll with every stroke", "c2": "One shoulder up, one down", "c3": "Head stays still", "drill": "Side kick: 6 kicks, 1 stroke, switch"}, "ko": {"b1": "어깨가\n평평해요", "b2": "팔을 옆으로\n크게 돌려요", "g1": "한쪽 어깨는 위로,\n한쪽 어깨는 아래로", "g2": "머리는 그대로", "g3": "한쪽으로 돌고,\n다시 반대쪽으로", "aria": "앞에서 본, 이쪽으로 다가오는 수영하는 사람의 애니메이션. 먼저 어깨가 평평하고 팔을 옆으로 크게 돌립니다. 그다음 팔을 저을 때마다 몸이 좌우로 돌아갑니다. 한쪽 어깨가 올라오면 다른 쪽 어깨는 내려가고 머리는 움직이지 않습니다.", "title": "좌우로 몸 돌리기", "c1": "저을 때마다 몸 돌리기", "c2": "한쪽 어깨는 위, 한쪽은 아래", "c3": "머리는 그대로", "drill": "옆으로 발차기 6번, 팔 한 번, 반대쪽"}}, "snake": {"en": {"b1": "Hand crosses\nthe middle", "b2": "Hips and legs\nswing sideways", "g1": "Each hand reaches in\nfront of its own shoulder", "g2": "Tight tummy,\nstraight body", "g3": "Straight like\na pencil", "aria": "Animation of a swimmer seen from above, over the black line on the pool floor. First the hands cross over the middle and the body bends left and right like a snake. Then each hand reaches in front of its own shoulder and the body stays straight over the line.", "title": "Swim straight", "c1": "Tight tummy", "c2": "Hands on train tracks", "c3": "Nose over the black line", "drill": "Pencil glide, then 6 strokes"}, "ko": {"b1": "손이 가운데를\n넘어가요", "b2": "엉덩이와 다리가\n옆으로 흔들려요", "g1": "손은 자기 어깨\n앞으로 뻗어요", "g2": "배에 힘을 주고\n몸은 곧게", "g3": "연필처럼\n곧게", "aria": "위에서 내려다본, 수영장 바닥의 검은 선 위를 수영하는 사람의 애니메이션. 먼저 손이 가운데를 넘어가고 몸이 뱀처럼 좌우로 휩니다. 그다음 손을 자기 어깨 앞으로 뻗고 몸이 선 위에서 곧게 나아갑니다.", "title": "똑바로 수영하기", "c1": "배에 힘 주기", "c2": "손은 기찻길 두 줄처럼", "c3": "코는 검은 선 위에", "drill": "연필처럼 미끄러진 뒤 6번 젓기"}}};     // words for each skill
+  const $ = (id) => document.getElementById(id);
+  const cv = $('stage'), tap = $('tap'), pp = $('pp'), rope = $('rope'), parts = Array.from(document.querySelectorAll('.part'));
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const N = 14;   // floats in each half of the rope
+  let A = null, cur = null, lang = 'en', playing = false, t = 0, last = 0, raf = 0, stroke = 'free', shown = -1;
+
+  // ---- what the link asked for
+  let q = {}; try { q = Object.fromEntries(new URLSearchParams(location.search)); } catch (e) { /* ignore */ }
+  const asked = String(window.PLAYER_START || q.a || '').split(',').map((x) => x.trim()).filter((x) => LIST.some((i) => i.id === x));
+  const solo = !!(window.PLAYER_SOLO || q.solo) && asked.length > 0;
+  if (window.PLAYER_LANG === 'ko' || q.lang === 'ko') lang = 'ko';
+  const pool = solo ? LIST.filter((i) => asked.includes(i.id)) : LIST;
+
+  // ---- a still picture of each skill, taken from its own animation
+  const stills = {};
+  function still(item) {
+    if (stills[item.id]) return stills[item.id];
+    const c = document.createElement('canvas');
+    c.style.cssText = 'position:absolute;left:-9999px;top:0;width:320px;height:240px';
+    document.body.appendChild(c);
+    window.SWIM_TOPIC = item.id; SWIM_ENGINES[item.eng]();
+    const E = window.SwimAnim; E.attach(c); E.setStrings({}); E.render(E.starts[1] + E.scenes[1].tHold0 - 0.05);
+    stills[item.id] = c.toDataURL('image/jpeg', 0.82); c.remove();
+    return stills[item.id];
+  }
+  function card(item) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'card';
+    const im = document.createElement('img'); im.alt = ''; im.src = still(item);
+    const s = document.createElement('span'); s.textContent = S[item.id][lang].title;
+    b.append(im, s); b.addEventListener('click', () => go(item.id));
+    return b;
+  }
+
+  // ---- lane rope
+  for (let h = 0; h < 2; h++) {
+    const half = document.createElement('div'); half.className = 'half'; half.dataset.part = h;
+    for (let i = 0; i < N; i++) half.appendChild(document.createElement('b'));
+    rope.appendChild(half);
+    if (h === 0) { const y = document.createElement('span'); y.className = 'buoy'; rope.appendChild(y); }
+  }
+  const floats = Array.from(rope.querySelectorAll('b'));
+  function ui() {
+    const loc = A.locate(t), n = loc.i * N + Math.min(N - 1, Math.floor(loc.t / loc.S.dur * N));
+    if (n !== shown) { shown = n; floats.forEach((f, i) => { f.className = i < n ? 'on' : i === n ? 'on now' : ''; }); }
+    parts.forEach((p, i) => p.setAttribute('aria-pressed', String(i === loc.i)));
+  }
+
+  // ---- playing
+  function draw() { A.render(t); ui(); }
+  function tick(now) {
+    if (!playing) return;
+    t = (t + Math.min(0.1, (now - last) / 1000)) % A.TOTAL; last = now;
+    draw(); raf = requestAnimationFrame(tick);
+  }
+  function setBtn() { pp.classList.toggle('is-paused', !playing); pp.setAttribute('aria-label', U[lang][playing ? 'pause' : 'play']); }
+  function play() { if (playing || !A) return; playing = true; last = performance.now(); raf = requestAnimationFrame(tick); setBtn(); }
+  function pause() { playing = false; cancelAnimationFrame(raf); setBtn(); }
+  function jump(i) { t = A.starts[i] + 0.001; draw(); play(); }
+
+  // ---- words
+  function words() {
+    document.documentElement.lang = lang;
+    $('langEn').setAttribute('aria-pressed', String(lang === 'en')); $('langKo').setAttribute('aria-pressed', String(lang === 'ko'));
+    $('langBox').setAttribute('aria-label', U[lang].language); $('back').setAttribute('aria-label', U[lang].all);
+    document.querySelectorAll('[data-u]').forEach((el) => { el.textContent = U[lang][el.dataset.u]; });
+    if (cur) {
+      const w = S[cur.id][lang];
+      $('where').textContent = U[lang][cur.stroke]; $('title').textContent = w.title;
+      $('c1').textContent = w.c1; $('c2').textContent = w.c2; $('c3').textContent = w.c3; $('drill').textContent = w.drill;
+      cv.setAttribute('aria-label', w.aria);
+      A.setStrings(Object.assign({}, w, { ch1: U[lang].habit, ch2: U[lang].fix })); A.render(t);
+      const rest = pool.filter((i) => i.id !== cur.id && (solo || i.stroke === cur.stroke));
+      $('more').hidden = rest.length === 0; $('moreTitle').textContent = solo ? U[lang].next : lang === 'ko' ? U[lang][cur.stroke] + ' ' + U[lang].more : U[lang].more + ' ' + U[lang][cur.stroke].toLowerCase();
+      $('strip').replaceChildren(...rest.map(card));
+      setBtn();
+    } else {
+      $('where').textContent = U[lang].home;
+      $('tabs').replaceChildren(...STROKES.map((k) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'tab'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(k === stroke));
+        b.textContent = U[lang][k]; b.addEventListener('click', () => { stroke = k; words(); }); return b;
+      }));
+      const items = pool.filter((i) => i.stroke === stroke);
+      if (items.length) $('grid').replaceChildren(...items.map(card));
+      else { const p = document.createElement('p'); p.className = 'soon'; p.textContent = U[lang].soon; $('grid').replaceChildren(p); }
+    }
+  }
+
+  // ---- screens: the hash says which one, so the phone's back button works
+  function show(id) {
+    pause(); A = null;
+    cur = pool.find((i) => i.id === id) || null;
+    if (!cur && solo) cur = pool[0];
+    $('home').hidden = !!cur; $('play').hidden = !cur;
+    $('back').hidden = !cur || (solo && pool.length < 2) || solo;
+    $('crest').hidden = !!cur && !solo;
+    if (cur) {
+      stroke = cur.stroke;
+      document.documentElement.lang = lang;
+      window.SWIM_TOPIC = cur.id; SWIM_ENGINES[cur.eng](); A = window.SwimAnim; A.attach(cv);
+      t = reduce ? A.starts[1] + A.scenes[1].tHold0 + 2.2 : 0; shown = -1;   // with reduced motion, rest on the key moment of the fix
+      words(); ui();
+      if (!reduce) play();
+    } else words();
+    window.scrollTo(0, 0);
+  }
+  function go(id) {
+    const h = id ? '#' + id : '#';
+    let ok = false; try { if (location.hash !== h) { location.hash = h; ok = true; } } catch (e) { /* not allowed in some frames */ }
+    if (!ok) show(id);
+  }
+  window.addEventListener('hashchange', () => show((location.hash || '').slice(1)));
+
+  const toggle = () => (playing ? pause() : play());
+  tap.addEventListener('click', toggle); pp.addEventListener('click', toggle);
+  parts.forEach((p, i) => p.addEventListener('click', () => jump(i)));
+  rope.addEventListener('click', (e) => { const h = e.target.closest('.half'); if (h && A) jump(+h.dataset.part); });
+  $('back').addEventListener('click', () => go(''));
+  const setLang = (l) => { lang = l; document.documentElement.lang = l; if (A) A.attach(cv); words(); };   // the picture's labels follow the page font
+  $('langEn').addEventListener('click', () => setLang('en'));
+  $('langKo').addEventListener('click', () => setLang('ko'));
+  if (window.ResizeObserver) new ResizeObserver(() => { if (A) { A.resize(); A.render(t); } }).observe(cv);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (A) { A.attach(cv); A.render(t); } });
+
+  show(asked[0] || (location.hash || '').slice(1));
+  window.__swim = { seek(x) { pause(); t = x; draw(); }, setLang, play, pause, load: show, get t() { return t; }, get id() { return cur ? cur.id : ''; } };
+})();
+</script>
+</body>
+</html>
