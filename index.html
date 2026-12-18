@@ -4308,6 +4308,1649 @@ const SWIM_ENGINES = {
 })();
 
   },
+  breast: function () {
+(() => {
+  'use strict';
+  // ------------------------------------------------------------------
+  // Breaststroke seen from the side: a code-drawn swimmer whose two arms
+  // move together and whose two legs move together.
+  // Each topic has two scenes: "bad" = the habit, "good" = the fix.
+  // Units: 1 = one head length. x points the way the swimmer goes, y is up,
+  // y = 0 is the still water surface. Arms and legs are worked out in 3D
+  // (z = out to the side) and drawn flat, so a limb that sweeps out toward
+  // the viewer looks shorter, the way it does on film.
+  // ------------------------------------------------------------------
+  const TAU = Math.PI * 2, DEG = Math.PI / 180;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ss = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const ramp = (x, a, b) => ss((x - a) / (b - a));
+  const pulse = (x, a, b, c, d) => ramp(x, a, b) * (1 - ramp(x, c, d));
+  const frac = (x) => x - Math.floor(x);
+  const rnd = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const G = (x, c, w) => Math.exp(-((x - c) / w) * ((x - c) / w));
+
+  // Smooth closed loop through keyframes [phase, v1, v2, ...].
+  function loopSpline(keys) {
+    const n = keys.length, dim = keys[0].length - 1;
+    const tt = (i) => keys[((i % n) + n) % n][0] + Math.floor(i / n);
+    const pv = (i, d) => keys[((i % n) + n) % n][d + 1];
+    const m = [];
+    for (let i = 0; i < n; i++) {
+      const row = [];
+      for (let d = 0; d < dim; d++) row.push((pv(i + 1, d) - pv(i - 1, d)) / (tt(i + 1) - tt(i - 1)));
+      m.push(row);
+    }
+    return (ph) => {
+      ph = frac(ph);
+      let i = -1;
+      for (let j = 0; j < n; j++) if (keys[j][0] <= ph) i = j;
+      const i0 = i === -1 ? n - 1 : i, i1 = (i0 + 1) % n;
+      const t0 = i === -1 ? keys[n - 1][0] - 1 : keys[i0][0];
+      const t1 = i === -1 ? keys[0][0] : i0 === n - 1 ? keys[0][0] + 1 : keys[i1][0];
+      const h = t1 - t0, u = (ph - t0) / h, u2 = u * u, u3 = u2 * u;
+      const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+      const out = new Array(dim);
+      for (let d = 0; d < dim; d++) {
+        out[d] = h00 * keys[i0][d + 1] + h10 * h * m[i0][d] + h01 * keys[i1][d + 1] + h11 * h * m[i1][d];
+      }
+      return out;
+    };
+  }
+
+  const norm3 = (x, y, z, L) => { const n = Math.hypot(x, y, z) || 1e-6; return [x * L / n, y * L / n, z * L / n]; };
+  const UPPER = 1.12, FORE = 1.02, HAND = 0.46, THIGH = 1.45, SHIN = 1.40, FOOT = 0.62;
+
+  // One arm cycle, measured from the shoulder joint: [phase, elbowX, elbowY, elbowZ, wristX, wristY, wristZ].
+  // phase 0 = arms long in front. The hands press out, the elbows stay high while the forearms sweep
+  // down and in, the hands meet under the chin, then shoot forward again.
+  const ARMS = loopSpline([
+    [0.00, 1.11, 0.03, -0.16, 2.12, 0.06, -0.34],
+    [0.10, 1.10, -0.02, 0.10, 2.08, -0.04, 0.22],
+    [0.22, 0.99, -0.14, 0.50, 1.80, -0.34, 1.02],        // the catch: hands wide, a little deeper
+    [0.30, 0.86, -0.22, 0.66, 1.26, -0.90, 0.92],        // elbows high, forearms turning down
+    [0.38, 0.62, -0.40, 0.66, 0.76, -1.14, 0.50],        // hands at their deepest, sweeping in
+    [0.45, 0.34, -0.64, 0.42, 0.66, -0.92, -0.05],       // elbows squeeze in
+    [0.52, 0.24, -0.74, 0.20, 0.80, -0.52, -0.30],       // hands together under the chin
+    [0.60, 0.42, -0.60, 0.08, 1.14, -0.30, -0.34],
+    [0.72, 0.80, -0.28, -0.06, 1.70, -0.08, -0.34],      // shooting forward
+    [0.84, 1.04, -0.06, -0.13, 2.02, 0.03, -0.34],
+    [0.93, 1.10, 0.02, -0.16, 2.11, 0.06, -0.34],
+  ]);
+  // One leg cycle as joint angles in degrees: [phase, hip bend, knees apart, knee bend, feet out, ankle flex 0..1].
+  // phase 0 = legs long and together. The heels come up to the bottom, the feet turn out, then
+  // whip round and back until the legs snap together.
+  const LEGS = loopSpline([
+    [0.00, 0, 2, 0, 0, 0],
+    [0.12, 8, 6, 30, 2, 0.1],
+    [0.25, 20, 12, 68, 6, 0.4],
+    [0.36, 29, 16, 95, 10, 0.9],
+    [0.42, 32, 18, 100, 16, 1.0],          // heels up, feet turned out
+    [0.50, 29, 20, 84, 34, 1.0],           // feet sweep out and back
+    [0.58, 18, 16, 52, 30, 0.9],
+    [0.66, 9, 9, 20, 14, 0.6],
+    [0.73, 2, 3, 3, 3, 0.2],               // legs snap together
+    [0.80, -2, 2, 0, 0, 0],
+    [0.90, -1, 2, 0, 0, 0],
+  ]);
+  // how much of each thing is going on, from where a limb is in its cycle
+  const liftOf = (a) => pulse(a, 0.14, 0.45, 0.54, 0.92);       // shoulders and head come up to breathe
+  const legOpen = (l) => pulse(l, 0.04, 0.36, 0.46, 0.74);      // knees bent: a brake
+  const armPush = (a) => pulse(a, 0.16, 0.28, 0.42, 0.50);      // the pull that moves the swimmer
+  const legPush = (l) => pulse(l, 0.42, 0.50, 0.66, 0.74);      // the kick that moves the swimmer
+  const armRec = (a) => pulse(a, 0.50, 0.60, 0.80, 0.92);       // hands pushing forward through the water
+  const armLong = (a) => (a > 0.5 ? ramp(a, 0.93, 0.99) : 1 - ramp(a, 0.005, 0.04));
+  const legLong = (l) => (l > 0.5 ? ramp(l, 0.74, 0.80) : 1 - ramp(l, 0.005, 0.04));
+
+  // ------------------------------------------------------------------
+  // Timeline: each scene is stepped once at load, so any moment can be
+  // drawn directly (needed for pause, jumping between parts, and freezes).
+  // ------------------------------------------------------------------
+  const DT = 1 / 120;
+  // Where a limb is in its own cycle as the stroke goes by: straight lines between
+  // [stroke phase, limb phase] points, softened at the corners. It goes up by one each stroke.
+  const track = (pts) => {
+    const lin = (ph) => {
+      const n = Math.floor(ph), u = ph - n;
+      let i = 0; while (i < pts.length - 2 && u > pts[i + 1][0]) i++;
+      const a = pts[i], b = pts[i + 1];
+      return n + a[1] + (b[1] - a[1]) * clamp((u - a[0]) / (b[0] - a[0]), 0, 1);
+    };
+    const w = 0.016;
+    return (ph) => (lin(ph - 2 * w) + 2 * lin(ph - w) + 3 * lin(ph) + 2 * lin(ph + w) + lin(ph + 2 * w)) / 9;
+  };
+
+  // ------------------------------------------------------------------
+  // Topics. T = seconds for one whole stroke.
+  // ------------------------------------------------------------------
+  const BASE = { T: 2.7, liftBase: 0, low: 0, bubbles: false, v0: 2.0, noGlide: false, count: null };
+  const TOPICS = {
+    'breast-timing': {
+      // the pull and the kick happen together, then the arms and the legs come back together: no glide
+      bad: { script: { ph0: 0.60, pre: [1.90, 0.6], freezePh: 2.24, hold: 3.8, endPh: 4.55, slow: null, marks: { cue: 1.0 } },
+        T: 1.8, liftBase: 0.30, low: 0.07, v0: 1.1, noGlide: true,
+        arm: track([[0, 0], [0.16, 0.22], [0.42, 0.50], [0.50, 0.58], [0.92, 1], [1, 1]]),
+        leg: track([[0, 0.38], [0.05, 0.42], [0.42, 0.75], [0.52, 1.0], [0.92, 1.38], [1, 1.38]]) },
+      // pull and breathe with long legs, kick as the hands shoot forward, then hold the glide
+      good: { script: { ph0: 0.62, pre: [1.98, 0.55], freezePh: 2.25, hold: 4.0, endPh: 3.96, slow: [2.30, 2.95, 0.55], marks: { cue: 1.0 } },
+        bubbles: true, count: [0.60, 0.80],          // when in the stroke to count "one" and "two" during the glide
+        arm: track([[0, 0], [0.11, 0.22], [0.25, 0.48], [0.29, 0.56], [0.43, 1], [1, 1]]),
+        leg: track([[0, 0], [0.24, 0], [0.36, 0.40], [0.475, 0.75], [0.54, 1], [1, 1]]) },
+    },
+    'breast-head': {
+      // the head is held up the whole time, so the hips and legs hang low
+      bad: { script: { ph0: 0.62, pre: [2.35, 0.6], freezePh: 2.64, hold: 3.8, endPh: 3.80, slow: null, marks: { cue: 1.0 } },
+        T: 2.5, liftBase: 0.80, low: 0.20, v0: 1.0,
+        arm: track([[0, 0], [0.11, 0.22], [0.25, 0.48], [0.29, 0.56], [0.43, 1], [1, 1]]),
+        leg: track([[0, 0], [0.24, 0], [0.36, 0.40], [0.475, 0.75], [0.54, 1], [1, 1]]) },
+      good: { script: { ph0: 0.62, pre: [1.98, 0.55], freezePh: 2.25, hold: 4.0, endPh: 3.70, slow: [2.34, 2.95, 0.55], marks: { cue: 1.0 } },
+        bubbles: true,
+        arm: track([[0, 0], [0.11, 0.22], [0.25, 0.48], [0.29, 0.56], [0.43, 1], [1, 1]]),
+        leg: track([[0, 0], [0.24, 0], [0.36, 0.40], [0.475, 0.75], [0.54, 1], [1, 1]]) },
+    },
+    'breast-glide': {
+      // no pause: the hands start the next pull the moment they get to the front
+      bad: { script: { ph0: 0.30, pre: [2.75, 0.6], freezePh: 3.05, hold: 3.8, endPh: 6.30, slow: null, marks: { cue: 1.0 } },
+        T: 1.25, v0: 1.0, noGlide: true, liftBase: 0.25, low: 0.05,
+        arm: track([[0, 0.08], [0.14, 0.22], [0.40, 0.50], [0.48, 0.58], [0.88, 0.95], [1, 1.08]]),
+        leg: track([[0, 0.70], [0.12, 1.0], [0.30, 1.0], [0.55, 1.40], [0.80, 1.62], [1, 1.70]]) },
+      good: { script: { ph0: 0.80, pre: [2.40, 0.55], freezePh: 2.66, hold: 4.0, endPh: 3.96, slow: null, marks: { cue: 1.0 } },
+        bubbles: true, count: [0.60, 0.80],
+        arm: track([[0, 0], [0.11, 0.22], [0.25, 0.48], [0.29, 0.56], [0.43, 1], [1, 1]]),
+        leg: track([[0, 0], [0.24, 0], [0.36, 0.40], [0.475, 0.75], [0.54, 1], [1, 1]]) },
+    },
+  };
+  const TOPIC_NAME = window.SWIM_TOPIC && TOPICS[window.SWIM_TOPIC] ? window.SWIM_TOPIC : 'breast-timing';
+  const mk = (kind) => Object.assign({ kind }, BASE, TOPICS[TOPIC_NAME][kind]);
+  const limbs = (cfg, ph) => { const A = frac(cfg.arm(ph)), Lg = frac(cfg.leg(ph)); return { A, Lg, lift: lerp(cfg.liftBase, 1, liftOf(A)) }; };
+
+  function buildScene(cfg) {
+    const kind = cfg.kind, sc = cfg.script, dph = 1 / cfg.T;
+    // Forward speed comes from the stroke itself: the pull and the kick push, while bent knees,
+    // hands pushing forward and lifted shoulders all brake. The camera follows smoothly, so the
+    // swimmer surges ahead and drops back a little in the picture.
+    let v = cfg.v0, X = 0, Xc = 0, vc = cfg.v0;
+    const CW = 1.1;
+    const step = (ph, dt) => {
+      const { A, Lg, lift } = limbs(cfg, ph);
+      const front = A > 0.5 ? ramp(A, 0.62, 0.86) : 1 - ramp(A, 0.02, 0.20);          // a kick only drives a body that is long in front
+      const push = 7.5 * armPush(A) + 15 * legPush(Lg) * (0.30 + 0.70 * front) * (1 - 0.3 * lift);
+      const brake = 0.36 + 2.4 * legOpen(Lg) + 0.9 * armRec(A) + 1.3 * lift + 9 * cfg.low;
+      v += (push - brake * v) * dt; X += v * dt;
+      vc += (CW * CW * (X - Xc) + 2 * CW * (v - vc)) * dt; Xc += vc * dt;
+    };
+    for (let ph = sc.ph0 - 5; ph < sc.ph0 - 1e-9; ph += DT * dph) step(ph, DT);        // run in, so the scene starts in rhythm
+    X -= Xc; Xc = 0;
+    const tau = [], phA = [], XA = [], dxA = [], vA = [];
+    const ev = { kick: [], up: [], down: [], bub: [] };
+    let t = 0, ta = 0, ph = sc.ph0, mode = 0, holdT = 0, upT = 0, tHold0 = -1, tHold1 = -1, lastBub = -1;
+    const tm = {};
+    const DEC = 0.045;        // phase over which the motion eases to a stop
+    for (let i = 0; i < 120 * 45; i++) {
+      tau.push(ta); phA.push(ph); XA.push(Xc); dxA.push(X - Xc); vA.push(v);
+      if (ph >= sc.endPh) break;
+      let rate = 1;
+      for (const name in sc.marks) if (!(name in tm) && ph >= sc.marks[name]) tm[name] = t;
+      if (mode === 0) {
+        const pre = lerp(1, sc.pre[1], ramp(ph, sc.pre[0], sc.pre[0] + 0.06));
+        if (ph >= sc.freezePh) { mode = 1; holdT = 0; tHold0 = t; rate = 0; }
+        else if (ph > sc.freezePh - DEC) rate = lerp(pre, 0.10, ss((ph - (sc.freezePh - DEC)) / DEC));
+        else rate = pre;
+      } else if (mode === 1) {
+        rate = 0; holdT += DT;
+        if (holdT >= sc.hold) { mode = 2; upT = 0; tHold1 = t; }
+      } else if (mode === 2) {
+        upT += DT; rate = lerp(0.10, 1, ss(upT / 0.45));
+        if (upT >= 0.45) mode = 3;
+      }
+      if (mode === 3 && sc.slow) rate *= 1 - (1 - sc.slow[2]) * pulse(ph, sc.slow[0], sc.slow[0] + 0.1, sc.slow[1] - 0.1, sc.slow[1]);
+      const dta = DT * rate, ph2 = ph + dta * dph;
+      if (dta > 0) {
+        const p0 = limbs(cfg, ph), p1 = limbs(cfg, ph2), at = () => pose({ ph: ph2, dx: X - Xc }, cfg);
+        if (p0.Lg < 0.60 && p1.Lg >= 0.60) { const P = at(); ev.kick.push({ tau: ta, X: Xc, k: ev.kick.length, x: (P.legN[2][0] + P.legN[3][0]) / 2, y: (P.legN[2][1] + P.legN[3][1]) / 2 }); }
+        if (p0.lift < 0.62 && p1.lift >= 0.62) { const P = at(); ev.up.push({ tau: ta, X: Xc, k: ev.up.length, x: P.hc[0] + 0.15 }); }
+        if (p0.lift > 0.30 && p1.lift <= 0.30) { const P = at(); ev.down.push({ tau: ta, X: Xc, k: ev.down.length, x: P.hc[0] + 0.45 }); }
+        if (cfg.bubbles && p1.lift < 0.05 && armLong(p1.A) > 0.5 && legLong(p1.Lg) > 0.5 && ta - lastBub >= 0.075) { const P = at(); ev.bub.push({ tau: ta, X: Xc, k: ev.bub.length, x: P.mouthAt[0], y: P.mouthAt[1], v }); lastBub = ta; }
+        step(ph, dta);
+      }
+      ta += dta; ph = ph2; t += DT;
+    }
+    return { kind, cfg, sc, n: tau.length, dur: (tau.length - 1) * DT, tau, ph: phA, X: XA, dx: dxA, v: vA, ev, tHold0, tHold1, tm };
+  }
+
+  function stateAt(S, t) {
+    const f = clamp(t / DT, 0, S.n - 1), i = Math.floor(f), j = Math.min(S.n - 1, i + 1), u = f - i;
+    return { ph: lerp(S.ph[i], S.ph[j], u), tau: lerp(S.tau[i], S.tau[j], u), X: lerp(S.X[i], S.X[j], u), dx: lerp(S.dx[i], S.dx[j], u), v: lerp(S.v[i], S.v[j], u) };
+  }
+
+  // ------------------------------------------------------------------
+  // Pose: where every joint is for a given moment.
+  // ------------------------------------------------------------------
+  const HIPX = -2.05, YB = -0.62;          // the hips, and how deep the body lies when it is stretched out
+  const ST = [[0.26, 0.44], [0.08, 0.70], [-0.50, 0.74], [-1.05, 0.62], [-1.70, 0.66], [-2.18, 0.56], [-2.40, 0.30]];
+  function pose(st, cfg) {
+    const { A, Lg, lift } = limbs(cfg, st.ph), open = legOpen(Lg);
+    const lunge = pulse(Lg, 0.66, 0.76, 0.86, 0.98);                  // the upper body presses forward and down as the kick ends
+    const thS = (lerp(-2, 23, lift) - 3 * lunge) * DEG, thH = (lerp(-1, 7, lift) + 2 * open + 60 * cfg.low) * DEG;
+    const hip = [HIPX + st.dx, YB - 0.15 * open - cfg.low + 0.02 * lift];
+    // the spine bends smoothly from the angle of the hips to the angle of the shoulders
+    const N = 13, SL = 2.6, sp = [hip];
+    const angAt = (s) => thH + (thS - thH) * ss(s / 2.1);
+    for (let i = 1; i <= N; i++) { const a = angAt((i - 0.5) * SL / N), p = sp[i - 1]; sp.push([p[0] + SL / N * Math.cos(a), p[1] + SL / N * Math.sin(a)]); }
+    // B(x, off): a spot `off` above the spine, at x along the body
+    const B = (x, off) => {
+      const s = x - HIPX;
+      if (s <= 0) return [hip[0] + s * Math.cos(thH) - off * Math.sin(thH), hip[1] + s * Math.sin(thH) + off * Math.cos(thH)];
+      const f = Math.min(N - 1e-6, s / SL * N), i = Math.floor(f), u = f - i, a = angAt(s);
+      return [lerp(sp[i][0], sp[i + 1][0], u) - off * Math.sin(a), lerp(sp[i][1], sp[i + 1][1], u) + off * Math.cos(a)];
+    };
+
+    const armAt = (Sh) => {
+      const q = ARMS(A), u = norm3(q[0], q[1], q[2], UPPER), f = norm3(q[3] - q[0], q[4] - q[1], q[5] - q[2], FORE);
+      const e = [Sh[0] + u[0], Sh[1] + u[1]], w = [e[0] + f[0], e[1] + f[1]], hl = HAND / FORE;
+      return { s: Sh, e, w, h: [w[0] + f[0] * hl, w[1] + f[1] * hl] };
+    };
+    const sN = B(0.05, 0), sF = [sN[0] + 0.06, sN[1] + 0.07];
+    const aN = armAt(sN), aF = armAt(sF);
+
+    const cH = Math.cos(thH), sH = Math.sin(thH);
+    const legAt = (Hp) => {
+      const q = LEGS(Lg), a1 = q[0] * DEG, a2 = a1 - q[2] * DEG;
+      const th = norm3(-Math.cos(a1), -Math.sin(a1), Math.tan(q[1] * DEG), THIGH), sh = norm3(-Math.cos(a2), -Math.sin(a2), Math.tan(q[3] * DEG), SHIN);
+      // the foot: pointed, it carries on from the shin; flexed and turned out, it is seen nearly end on
+      const fl = clamp(q[4], 0, 1), ap = a2;
+      const fx = lerp(-Math.cos(ap), 0.42 * Math.sin(a2), fl) * FOOT, fy = lerp(-Math.sin(ap), -0.42 * Math.cos(a2), fl) * FOOT;
+      const kn = [th[0], th[1]], an = [kn[0] + sh[0], kn[1] + sh[1]], to = [an[0] + fx, an[1] + fy];
+      const R = (p) => [Hp[0] + p[0] * cH - p[1] * sH, Hp[1] + p[0] * sH + p[1] * cH];
+      return [Hp, R(kn), R(an), R(to)];
+    };
+    const legN = legAt(hip), legF = legAt([hip[0] + 0.05, hip[1] + 0.06]);
+
+    const top = [], bot = [], stripe = [];
+    for (const [x, d] of ST) { top.push(B(x, d / 2)); bot.push(B(x, -d / 2)); stripe.push(B(x, 0)); }
+
+    // head: in line and looking at the floor when stretched out; it comes up with the shoulders to breathe
+    const hp = lerp(-4, 28, lift) * DEG, n0 = B(0.14, 0.04), na = thS + 0.55 * hp, hAng = thS + hp;
+    const hc = [n0[0] + 0.78 * Math.cos(na), n0[1] + 0.78 * Math.sin(na) + 0.04 + 0.10 * lift];
+    const ca = Math.cos(hAng), sa = Math.sin(hAng), mouthAt = [hc[0] - 0.29 * ca + 0.50 * sa, hc[1] - 0.29 * sa - 0.50 * ca];
+    const mouthY = hc[1] - 0.28 * sa - 0.44 * ca;                    // how far the mouth is above the still water
+    const long = Math.min(armLong(A), legLong(Lg));
+    return { aN, aF, legN, legF, top, bot, stripe, n0, hc, hAng, theta: 10 * DEG * lift, mouth: ramp(lift, 0.70, 0.95), exhale: cfg.bubbles ? long * (1 - ramp(lift, 0.03, 0.15)) : 0,
+      A, Lg, lift, long, B, sN, sF, hip, mouthAt, mouthY };
+  }
+
+  // ------------------------------------------------------------------
+  // Drawing
+  // ------------------------------------------------------------------
+  const C = {
+    skin: '#f1c39e', skinLine: '#b3764f', skinFar: '#d8a781', skinFarLine: '#a56d49',
+    suit: '#002B54', suitFar: '#00203f', suitLine: '#00152b', stripe: '#8cc4ec',
+    cap: '#ffffff', capLine: '#8097b1', goggle: '#0b1f40', lens: '#a8dcf6', mouth: '#7a3526',
+  };
+
+  function capsule(ctx, a, b, r1, r2) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1e-6;
+    const ang = Math.atan2(dy, dx), be = Math.acos(clamp((r1 - r2) / d, -1, 1));
+    ctx.beginPath();
+    ctx.arc(a[0], a[1], r1, ang + be, ang + TAU - be, false);
+    ctx.arc(b[0], b[1], r2, ang - be, ang + be, false);
+    ctx.closePath();
+  }
+  // A chain of tapered segments with one outline around the whole limb.
+  function chain(ctx, pts, rad, fill, line, lw) {
+    ctx.fillStyle = line;
+    for (let i = 0; i < pts.length - 1; i++) { capsule(ctx, pts[i], pts[i + 1], rad[i] + lw, rad[i + 1] + lw); ctx.fill(); }
+    ctx.fillStyle = fill;
+    for (let i = 0; i < pts.length - 1; i++) { capsule(ctx, pts[i], pts[i + 1], rad[i], rad[i + 1]); ctx.fill(); }
+  }
+  const along = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+  const LW = 0.03;
+
+  function drawArm(ctx, A, far) {
+    const skin = far ? C.skinFar : C.skin, line = far ? C.skinFarLine : C.skinLine;
+    chain(ctx, [A.s, A.e, A.w, A.h], [0.19, 0.155, 0.115, 0.08], skin, line, LW);
+    // When the elbow folds, the two halves overlap: outline the half nearer the viewer so the bend reads.
+    const ux = A.s[0] - A.e[0], uy = A.s[1] - A.e[1], fx = A.w[0] - A.e[0], fy = A.w[1] - A.e[1];
+    const fold = ramp((ux * fx + uy * fy) / ((Math.hypot(ux, uy) || 1e-6) * (Math.hypot(fx, fy) || 1e-6)), 0.05, 0.6);
+    if (fold > 0.01) {
+      const pts = far ? [A.s, A.e] : [A.e, A.w, A.h], rad = far ? [0.19, 0.155] : [0.155, 0.115, 0.08];
+      ctx.globalAlpha = fold; ctx.fillStyle = line;
+      for (let i = 0; i < pts.length - 1; i++) { capsule(ctx, pts[i], pts[i + 1], rad[i] + LW, rad[i + 1] + LW); ctx.fill(); }
+      ctx.globalAlpha = 1; ctx.fillStyle = skin;
+      for (let i = 0; i < pts.length - 1; i++) { capsule(ctx, pts[i], pts[i + 1], rad[i], rad[i + 1]); ctx.fill(); }
+    }
+    chain(ctx, [A.s, along(A.s, A.e, 0.42)], [0.215, 0.19], far ? C.suitFar : C.suit, C.suitLine, LW);
+  }
+  const LEG_R = [0.27, 0.205, 0.14, 0.075];
+  function drawLeg(ctx, Lg, far) {
+    chain(ctx, Lg, LEG_R, far ? C.skinFar : C.skin, far ? C.skinFarLine : C.skinLine, LW);
+    chain(ctx, [Lg[0], along(Lg[0], Lg[1], 0.58)], [0.29, 0.245], far ? C.suitFar : C.suit, C.suitLine, LW);
+  }
+  function smoothClosed(ctx, pts) {
+    const n = pts.length;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[i], p1 = pts[(i + 1) % n];
+      const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2;
+      if (i === 0) ctx.moveTo(mx, my);
+      const p2 = pts[(i + 2) % n];
+      ctx.quadraticCurveTo(p1[0], p1[1], (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2);
+    }
+    ctx.closePath();
+  }
+  function drawTorso(ctx, P) {
+    const ring = P.top.concat(P.bot.slice().reverse());
+    smoothClosed(ctx, ring);
+    ctx.fillStyle = C.suit; ctx.fill();
+    ctx.lineWidth = LW * 2; ctx.strokeStyle = C.suitLine; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.save(); smoothClosed(ctx, ring); ctx.clip();
+    ctx.beginPath();
+    for (let i = 1; i < P.stripe.length - 2; i++) { const p = P.stripe[i]; if (i === 1) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); }
+    ctx.lineWidth = 0.07; ctx.strokeStyle = C.stripe; ctx.lineCap = 'round'; ctx.stroke();
+    ctx.restore();
+  }
+
+  // Head: an egg with the face features placed on its surface, so turning
+  // the head slides the goggles and mouth round to face the viewer.
+  const HA = 0.64, HR = 0.55, CAP0 = 33.5 * DEG, CAPD = -0.06;
+  const LENS_B = 34 * DEG, LENS_RB = 25 * DEG, LENS_U = 0.16, LENS_RU = 0.22;
+  const capU = (beta) => {
+    const q = Math.sin(CAP0) * Math.cos(beta), A = Math.hypot(Math.cos(CAP0), q);
+    return Math.sin(Math.atan2(q, Math.cos(CAP0)) + Math.asin(clamp(CAPD / A, -1, 1)));
+  };
+  // Simple cap mark, drawn in a 1-wide box with y pointing down: three crescents for the dolphin
+  // (navy, grey, light blue) and a light blue bar where the team name sits.
+  function crescent(c, cx, cy, R, dir, half, thick) {
+    const t = ((R - thick) * (R - thick) - R * R) / (2 * (R - thick - R * Math.cos(half))), r2 = R - thick - t;
+    const a = Math.atan2(R * Math.sin(half), R * Math.cos(half) - t);
+    c.beginPath(); c.arc(cx, cy, R, dir - half, dir + half);
+    c.arc(cx + t * Math.cos(dir), cy + t * Math.sin(dir), r2, dir + a, dir - a, true); c.closePath(); c.fill();
+  }
+  function capMark(c) {
+    c.fillStyle = '#002B54'; crescent(c, -0.03, 0.02, 0.43, -2.25, 2.05, 0.10);
+    c.fillStyle = '#7fd3f5'; crescent(c, 0.00, -0.07, 0.41, 1.55, 1.05, 0.085);
+    c.fillStyle = '#566168'; crescent(c, 0.00, 0.03, 0.30, -1.80, 1.80, 0.15);
+    c.fillStyle = '#7fd3f5'; c.beginPath(); c.moveTo(-0.08, 0.12); c.lineTo(0.47, 0.12); c.arc(0.47, 0.19, 0.07, -Math.PI / 2, Math.PI / 2); c.lineTo(-0.08, 0.26); c.arc(-0.08, 0.19, 0.07, Math.PI / 2, -Math.PI / 2); c.closePath();
+    c.lineWidth = 0.05; c.strokeStyle = '#ffffff'; c.stroke(); c.fill();
+  }
+  function drawHead(ctx, P) {
+    const th = P.theta;
+    ctx.save();
+    ctx.translate(P.hc[0], P.hc[1]); ctx.rotate(P.hAng);
+    const pt = (U, g) => [HA * U, -HR * Math.sqrt(Math.max(0, 1 - U * U)) * Math.cos(clamp(g, 0, Math.PI))];
+    // nose (shows in profile, hidden when the face turns to the viewer)
+    const cn = Math.cos(th);
+    if (cn > 0.12) {
+      const Un = -0.1, ny = -(HR * Math.sqrt(1 - Un * Un) + 0.055) * cn;
+      ctx.beginPath(); ctx.arc(HA * Un, ny, 0.095 + LW, 0, TAU); ctx.fillStyle = C.skinLine; ctx.fill();
+      ctx.beginPath(); ctx.arc(HA * Un, ny, 0.095, 0, TAU); ctx.fillStyle = C.skin; ctx.fill();
+    }
+    ctx.beginPath(); ctx.ellipse(0, 0, HA + LW, HR + LW, 0, 0, TAU); ctx.fillStyle = C.skinLine; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 0, HA, HR, 0, 0, TAU); ctx.fillStyle = C.skin; ctx.fill();
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(0, 0, HA, HR, 0, 0, TAU); ctx.clip();
+    // cap
+    ctx.beginPath();
+    const N = 30;
+    for (let i = 0; i <= N; i++) {
+      const g = Math.PI * i / N, p = pt(capU(g - th), g);
+      if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+    }
+    ctx.lineTo(HA * 1.3, HR * 1.3); ctx.lineTo(HA * 1.3, -HR * 1.3); ctx.closePath();
+    ctx.fillStyle = C.cap; ctx.fill();
+    ctx.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const g = Math.PI * i / N, p = pt(capU(g - th), g);
+      if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+    }
+    ctx.lineWidth = 0.03; ctx.strokeStyle = C.capLine; ctx.stroke();
+    // cap mark on the side of the cap: its top points to the crown, so the name bar runs along the
+    // cap's bottom edge. It slides round and narrows as the head turns.
+    {
+      const gl = th + Math.PI / 2;
+      if (gl > 0.2 && gl < Math.PI - 0.2) {
+        const sq = Math.sin(gl), S = 0.44;
+        ctx.save(); ctx.globalAlpha = ramp(sq, 0.3, 0.7);
+        ctx.transform(0, -S * sq, -S, 0, HA * 0.62, -HR * 0.76 * Math.cos(gl)); capMark(ctx); ctx.restore();
+      }
+    }
+    // goggle strap
+    const b0 = LENS_B + LENS_RB * 0.8;
+    ctx.beginPath();
+    let pen = false;
+    for (let i = 0; i <= 64; i++) {
+      const beta = b0 + (TAU - 2 * b0) * i / 64;
+      const g = (((beta + th) % TAU) + TAU) % TAU;
+      if (g <= Math.PI) {
+        const U = LENS_U + (0.42 - LENS_U) * (1 - Math.cos(beta)) / 2, p = pt(U, g);
+        if (pen) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+        pen = true;
+      } else pen = false;
+    }
+    ctx.lineWidth = 0.085; ctx.strokeStyle = C.goggle; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+    // bridge over the nose
+    ctx.beginPath();
+    for (let i = 0; i <= 6; i++) {
+      const beta = -LENS_B * 0.45 + LENS_B * 0.9 * i / 6, g = beta + th;
+      if (g < 0 || g > Math.PI) continue;
+      const p = pt(LENS_U, g);
+      if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+    }
+    ctx.lineWidth = 0.05; ctx.stroke();
+    // lenses
+    for (const sgn of [-1, 1]) {
+      let vis = 0;
+      ctx.beginPath();
+      for (let i = 0; i < 28; i++) {
+        const t = TAU * i / 28, U = LENS_U + LENS_RU * Math.cos(t), g = sgn * LENS_B + LENS_RB * Math.sin(t) + th;
+        if (g > 0.02 && g < Math.PI - 0.02) vis++;
+        const p = pt(U, g);
+        if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+      }
+      ctx.closePath();
+      if (vis > 3) {
+        ctx.fillStyle = C.lens; ctx.fill();
+        ctx.lineWidth = 0.065; ctx.strokeStyle = C.goggle; ctx.stroke();
+        // the eye behind the lens
+        let ok = 0;
+        ctx.beginPath();
+        for (let i = 0; i < 16; i++) {
+          const t = TAU * i / 16, U = LENS_U - 0.015 + 0.07 * Math.cos(t), g = sgn * LENS_B + 8 * DEG * Math.sin(t) + th;
+          if (g > 0.05 && g < Math.PI - 0.05) ok++;
+          const p = pt(U, g);
+          if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+        }
+        ctx.closePath();
+        if (ok === 16) { ctx.fillStyle = C.goggle; ctx.fill(); }
+      }
+    }
+    // nose, seen from the front
+    if (cn < 0.5) {
+      const p0 = pt(-0.02, th - 0.02), p1 = pt(-0.20, th + 0.10), p2 = pt(-0.24, th - 0.04);
+      ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.quadraticCurveTo(p1[0], p1[1], p2[0], p2[1]);
+      ctx.globalAlpha = 1 - cn * 2; ctx.lineWidth = 0.035; ctx.strokeStyle = C.skinLine; ctx.lineCap = 'round'; ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    // mouth
+    {
+      const m = P.mouth, e = P.exhale;
+      const Um = -0.44, bm = 17 * DEG * m, rU = 0.03 + 0.03 * e + 0.075 * m, rB = (9 - 4 * e + 1 * m) * DEG;
+      let vis = 0;
+      ctx.beginPath();
+      for (let i = 0; i < 20; i++) {
+        const t = TAU * i / 20, U = Um + rU * Math.cos(t), g = bm + rB * Math.sin(t) + th;
+        if (g > 0 && g < Math.PI) vis++;
+        const p = pt(U, g);
+        if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+      }
+      ctx.closePath();
+      if (vis > 2) { ctx.fillStyle = C.mouth; ctx.fill(); }
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawSwimmer(ctx, P) {
+    drawArm(ctx, P.aF, true);
+    drawLeg(ctx, P.legF, true);
+    // neck
+    const cd = [Math.cos(P.hAng), Math.sin(P.hAng)];
+    chain(ctx, [P.n0, [P.hc[0] - 0.34 * cd[0], P.hc[1] - 0.34 * cd[1]]], [0.21, 0.18], C.skin, C.skinLine, LW);
+    // near leg: skin first, then the suit's thigh is merged into the torso shape
+    const Lg = P.legN, hem = along(Lg[0], Lg[1], 0.58);
+    chain(ctx, Lg, LEG_R, C.skin, C.skinLine, LW);
+    ctx.fillStyle = C.suitLine; capsule(ctx, Lg[0], hem, 0.29 + LW, 0.245 + LW); ctx.fill();
+    drawTorso(ctx, P);
+    ctx.fillStyle = C.suit; capsule(ctx, Lg[0], hem, 0.29, 0.245); ctx.fill();
+    drawHead(ctx, P);
+    drawArm(ctx, P.aN, false);
+  }
+
+  function makeSurface(st, P) {
+    const v = clamp(st.v / 2.4, 0, 1.4), up = P.lift;
+    const crown = P.hc[0] + HA * Math.cos(P.hAng), near = ramp(P.hc[1] + HR, -0.25, 0.15) * (1 - 0.7 * up);
+    return (x) => {
+      const xw = x + st.X;
+      let y = 0.030 * Math.sin(1.7 * xw - 1.9 * st.tau) + 0.018 * Math.sin(3.1 * xw + 2.7 * st.tau + 1.0) + 0.009 * Math.sin(6.3 * xw - 4.1 * st.tau);
+      y *= 1 - 0.6 * G(x, P.hc[0] - 0.4, 1.3);
+      y += 0.10 * v * near * G(x, crown + 0.25, 0.5);            // water piles up ahead of the head when it is at the surface
+      y += 0.05 * up * G(x, P.sN[0] + 0.55, 0.55);               // and round the chest as the shoulders come up
+      y -= 0.04 * v * G(x, P.sN[0] - 0.75, 0.7);
+      return y;
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // Scene render
+  // ------------------------------------------------------------------
+  const VW = 9.8, VCX = -1.45, VCY = -0.72, FLOOR = -3.35;
+  const scenes = [buildScene(mk('bad')), buildScene(mk('good'))];
+  const FADE = 0.35;
+  const TOTAL = scenes[0].dur + scenes[1].dur;
+  const starts = [0, scenes[0].dur];
+
+  let cv, ctx, W = 0, H = 0, dpr = 1, FONT = 'sans-serif';
+  let strings = {};
+
+  function locate(tLoop) {
+    tLoop = ((tLoop % TOTAL) + TOTAL) % TOTAL;
+    return tLoop < scenes[0].dur ? { i: 0, S: scenes[0], t: tLoop } : { i: 1, S: scenes[1], t: tLoop - scenes[0].dur };
+  }
+
+  function render(tLoop) {
+    if (!ctx || !W) return;
+    const { i: si, S, t } = locate(tLoop);
+    const st = stateAt(S, t), cfg = S.cfg, P = pose(st, cfg), surf = makeSurface(st, P);
+    const Z = 1, cx = VCX, cy = VCY;
+    const k = W / VW;
+    const toS = (x, y) => [W / 2 + (x - cx) * k, H / 2 - (y - cy) * k];
+    const xl = cx - W / 2 / k - 0.3, xr = cx + W / 2 / k + 0.3, yb = cy - H / 2 / k - 0.3, yt = cy + H / 2 / k + 0.3;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    // air
+    let g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#f3f9fd'); g.addColorStop(1, '#dcedf8');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+    ctx.setTransform(k * dpr, 0, 0, -k * dpr, (W / 2 - cx * k) * dpr, (H / 2 + cy * k) * dpr);
+
+    const water = () => {
+      ctx.beginPath(); ctx.moveTo(xl, yb);
+      for (let x = xl; x <= xr; x += 0.05) ctx.lineTo(x, surf(x));
+      ctx.lineTo(xr, surf(xr)); ctx.lineTo(xr, yb); ctx.closePath();
+    };
+    // water behind the swimmer
+    g = ctx.createLinearGradient(0, 0.1, 0, -4.4);
+    g.addColorStop(0, '#9fdef9'); g.addColorStop(0.4, '#62bdec'); g.addColorStop(1, '#3390d6');
+    water(); ctx.fillStyle = g; ctx.fill();
+    // light shafts
+    ctx.save(); water(); ctx.clip();
+    for (let i = 0; i < 5; i++) {
+      const bx = -7 + i * 2.9 + 0.5 * Math.sin(st.tau * 0.5 + i * 1.7) - (st.X * 0.15) % 2.9;
+      ctx.beginPath(); ctx.moveTo(bx, 0.2); ctx.lineTo(bx + 0.55, 0.2); ctx.lineTo(bx - 0.9, -4.2); ctx.lineTo(bx - 1.7, -4.2); ctx.closePath();
+      ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fill();
+    }
+    // pool floor with tile joints that slide past
+    ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(xl, yb, xr - xl, FLOOR - yb);
+    ctx.fillStyle = 'rgba(0,43,84,0.16)';
+    const tile = 1.6, off = st.X % tile;
+    for (let x = Math.floor(xl / tile) * tile - off; x < xr; x += tile) ctx.fillRect(x, yb, 0.05, FLOOR - yb);
+    ctx.fillRect(xl, FLOOR - 0.03, xr - xl, 0.05);
+    // specks in the water, so forward speed can be seen
+    for (let i = 0; i < 16; i++) {
+      const span = 13, px = ((rnd(i * 3.1) * span - st.X) % span + span) % span - 7.3, py = -0.7 - rnd(i * 7.7 + 2) * 2.4;
+      ctx.beginPath(); ctx.arc(px, py, 0.025 + 0.02 * rnd(i + 9), 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fill();
+    }
+    ctx.restore();
+
+    // splashes: where a hand goes in or a foot breaks the surface
+    const burst = (list, x0, n, power, life, gate) => {
+      for (const ev of list) {
+        const age = st.tau - ev.tau;
+        if (age < 0 || age > life) continue;
+        if (gate && !gate(ev)) continue;
+        const drift = st.X - ev.X, base = surf(x0 - drift);
+        const fo = 1 - age / life;
+        ctx.beginPath(); ctx.ellipse(x0 - drift, base + 0.01, 0.25 + 0.5 * age, 0.05 + 0.03 * fo, 0, 0, TAU);
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.7 * fo).toFixed(3) + ')'; ctx.fill();
+        for (let j = 0; j < n; j++) {
+          const q = ev.k * 17 + j * 3.3 + x0;
+          const vx = lerp(-0.9, 1.5, rnd(q)), vy = lerp(1.0, 2.4, rnd(q + 1)) * power;
+          const px = x0 - drift + vx * age, py = base + vy * age - 4.6 * age * age;
+          if (py < base - 0.02) continue;
+          ctx.beginPath(); ctx.arc(px, py, (0.03 + 0.035 * rnd(q + 2)) * (0.5 + 0.5 * fo), 0, TAU);
+          ctx.fillStyle = 'rgba(255,255,255,' + (0.95 * fo).toFixed(3) + ')'; ctx.fill();
+        }
+      }
+    };
+    // a kick that pushes leaves a puff of bubbles behind the feet
+    for (const eK of S.ev.kick) {
+      const age = st.tau - eK.tau;
+      if (age < 0 || age > 1.0) continue;
+      const drift = st.X - eK.X, al = ramp(age, 0, 0.08) * (1 - ramp(age, 0.5, 1.0));
+      for (let j = 0; j < 11; j++) {
+        const q = eK.k * 7.3 + j * 2.9, back = (0.25 + 0.75 * rnd(q)) * (1 - Math.exp(-age / 0.30));
+        const bx = eK.x - drift - back + 0.34 * (rnd(q + 1) - 0.5), by = eK.y + 0.62 * (rnd(q + 2) - 0.5) + 0.16 * age;
+        const r = (0.03 + 0.05 * rnd(q + 3)) * (0.6 + 0.4 * ramp(age, 0, 0.25));
+        ctx.beginPath(); ctx.arc(bx, by, r, 0, TAU);
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.36 * al).toFixed(3) + ')'; ctx.fill();
+        ctx.lineWidth = 0.018; ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * al).toFixed(3) + ')'; ctx.stroke();
+      }
+    }
+
+    drawSwimmer(ctx, P);
+
+    // bubbles blown out during the glide: they rise a little and slip back under the chest
+    for (const eB of S.ev.bub) {
+      const age = st.tau - eB.tau;
+      if (age < 0 || age > 0.95) continue;
+      const q = eB.k * 1.37;
+      const back = Math.max(0, (st.X - eB.X) - eB.v * 0.22 * (1 - Math.exp(-age / 0.22))) * (0.6 + 0.5 * rnd(q + 4));
+      const bx = eB.x - back + 0.05 * Math.sin(age * 9 + eB.k);
+      const by = eB.y - 0.06 - (0.06 + 0.22 * rnd(q + 5)) * (1 - Math.exp(-age / 0.18)) + 0.16 * age + 0.025 * Math.sin(age * 13 + eB.k * 2);
+      const r = (0.03 + 0.045 * rnd(q)) * (0.6 + 0.4 * ramp(age, 0, 0.2));
+      const al = ramp(age, 0, 0.06) * (1 - ramp(age, 0.55, 0.95));
+      ctx.beginPath(); ctx.arc(bx, by, r, 0, TAU);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.42 * al).toFixed(3) + ')'; ctx.fill();
+      ctx.lineWidth = 0.018; ctx.strokeStyle = 'rgba(255,255,255,' + (0.95 * al).toFixed(3) + ')'; ctx.stroke();
+    }
+
+    // water in front of the swimmer tints whatever is under the surface
+    g = ctx.createLinearGradient(0, 0.1, 0, -4.0);
+    g.addColorStop(0, '#dff1fa'); g.addColorStop(1, '#bfe1f5');
+    ctx.globalCompositeOperation = 'multiply';
+    water(); ctx.fillStyle = g; ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    water(); ctx.fillStyle = 'rgba(80,175,235,0.13)'; ctx.fill();
+    // surface line
+    ctx.beginPath();
+    for (let x = xl; x <= xr; x += 0.05) { const y = surf(x); if (x === xl) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    const lwS = Math.max(0.04 * Math.pow(Z, -0.6), 1.6 / k);
+    ctx.lineWidth = lwS * 2.5; ctx.strokeStyle = 'rgba(255,255,255,0.24)'; ctx.stroke();
+    ctx.lineWidth = lwS; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.stroke();
+
+    // a little water flies up when the head breaks the surface, and again when it goes back in
+    for (const e of S.ev.up) burst([e], e.x, 6, 0.85, 0.45);
+    for (const e of S.ev.down) burst([e], e.x, 4, 0.6, 0.40);
+
+    // ---------------- labels (screen space) ----------------
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const fs = clamp(W / 32, 11, 16);
+    const A = S.kind === 'bad' ? '#b45309' : '#166534';
+    const gap = Math.max(7, fs * 0.6);
+    const vis = (t0, t1) => ramp(t, t0, t0 + 0.3) * (1 - ramp(t, t1 - 0.3, t1));
+    const measure = (text) => {
+      ctx.font = '600 ' + fs + 'px ' + FONT;
+      const lines = text.split('\n'), lh = fs * 1.3, phh = fs * 0.55;
+      const tw = Math.max.apply(null, lines.map((l) => ctx.measureText(l).width));
+      return { lines, lh, phh, w: tw + fs * 1.6, h: lines.length * lh + phh * 2 };
+    };
+    // a label whose top-left corner wants to be at (x, y); it is always kept inside the stage
+    const placed = [];
+    const box = (m, x, y, al) => {
+      x = clamp(x, 6, Math.max(6, W - m.w - 6)); y = clamp(y, 6, Math.max(6, H - m.h - 6));
+      placed.push({ x, y, w: m.w, h: m.h, al });
+      y += (1 - al) * 6;
+      ctx.font = '600 ' + fs + 'px ' + FONT;
+      ctx.globalAlpha = al;
+      ctx.beginPath(); rr(ctx, x, y, m.w, m.h, fs * 0.6);
+      ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,43,84,0.18)'; ctx.stroke();
+      ctx.fillStyle = '#002B54'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+      m.lines.forEach((l, n) => ctx.fillText(l, x + m.w / 2, y + m.phh + m.lh * (n + 0.5)));
+      ctx.globalAlpha = 1;
+      return { x, y, w: m.w, h: m.h };
+    };
+    // line from the nearest edge of a label to a point on the swimmer (screen px)
+    const leader = (bx, p, al) => {
+      const qx = clamp(p[0], bx.x + 10, bx.x + bx.w - 10), qy = clamp(p[1], bx.y, bx.y + bx.h);
+      const ex = p[0] < bx.x ? bx.x : p[0] > bx.x + bx.w ? bx.x + bx.w : qx;
+      ctx.globalAlpha = al;
+      ctx.beginPath(); ctx.moveTo(ex, qy); ctx.lineTo(p[0], p[1]);
+      ctx.lineWidth = 1.6; ctx.strokeStyle = A; ctx.stroke();
+      // a slow ring that draws the eye to the spot being pointed at
+      const u = frac(t / 1.5);
+      ctx.globalAlpha = al * 0.6 * (1 - u);
+      ctx.beginPath(); ctx.arc(p[0], p[1], 4 + 10 * u, 0, TAU); ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.globalAlpha = al;
+      ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.lineWidth = 2; ctx.stroke();
+      ctx.globalAlpha = 1;
+    };
+    const dashed = (a, b, col, al, wpx) => {
+      const p = toS(a[0], a[1]), q = toS(b[0], b[1]);
+      ctx.globalAlpha = al; ctx.setLineDash([7, 6]); ctx.lineWidth = wpx || 2; ctx.strokeStyle = col; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+    };
+    const arrow = (a, b, al, bend) => {
+      const p = toS(a[0], a[1]), q = toS(b[0], b[1]);
+      const mx = (p[0] + q[0]) / 2 + (bend || 0) * (q[1] - p[1]), my = (p[1] + q[1]) / 2 - (bend || 0) * (q[0] - p[0]);
+      ctx.globalAlpha = al; ctx.lineWidth = 2.6; ctx.strokeStyle = A; ctx.fillStyle = A; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(mx, my, q[0], q[1]); ctx.stroke();
+      const an = Math.atan2(q[1] - my, q[0] - mx), hs = 8;
+      ctx.beginPath(); ctx.moveTo(q[0] + hs * 0.5 * Math.cos(an), q[1] + hs * 0.5 * Math.sin(an));
+      ctx.lineTo(q[0] - hs * Math.cos(an - 0.5), q[1] - hs * Math.sin(an - 0.5));
+      ctx.lineTo(q[0] - hs * Math.cos(an + 0.5), q[1] - hs * Math.sin(an + 0.5)); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+    };
+    // lowest screen point of some body parts between two screen x positions
+    const lowestIn = (parts, x0, x1) => {
+      let m = -1e9;
+      for (const [pts, rad] of parts) for (let n = 0; n < pts.length - 1; n++) for (let u = 0; u <= 1.001; u += 0.125) {
+        const q = toS(lerp(pts[n][0], pts[n + 1][0], u), lerp(pts[n][1], pts[n + 1][1], u)), r = lerp(rad[n], rad[n + 1], u) * k;
+        if (q[0] + r >= x0 && q[0] - r <= x1) m = Math.max(m, q[1] + r);
+      }
+      return m;
+    };
+    const ARM_R = [0.19, 0.155, 0.115, 0.08], ZERO = [0, 0, 0, 0, 0, 0, 0];
+    const hd = [Math.cos(P.hAng) * (HA - HR), Math.sin(P.hAng) * (HA - HR)];
+    const BODY = [[[P.aN.s, P.aN.e, P.aN.w, P.aN.h], ARM_R], [[P.aF.s, P.aF.e, P.aF.w, P.aF.h], ARM_R], [P.legN, LEG_R], [P.legF, LEG_R],
+      [P.top, ZERO], [P.bot, ZERO], [[[P.hc[0] - hd[0], P.hc[1] - hd[1]], [P.hc[0] + hd[0], P.hc[1] + hd[1]]], [HR, HR]]];
+    const highestIn = (parts, x0, x1) => {
+      let m = 1e9;
+      for (const [pts, rad] of parts) for (let n = 0; n < pts.length - 1; n++) for (let u = 0; u <= 1.001; u += 0.125) {
+        const q = toS(lerp(pts[n][0], pts[n + 1][0], u), lerp(pts[n][1], pts[n + 1][1], u)), r = lerp(rad[n], rad[n + 1], u) * k;
+        if (q[0] + r >= x0 && q[0] - r <= x1) m = Math.min(m, q[1] - r);
+      }
+      return m;
+    };
+    // A label above or below the swimmer, pointing at a world point. It starts beside the point and
+    // slides sideways until it clears the body, the stage edge and the labels already placed.
+    const lab = (key, world, side, al, o) => {
+      if (al <= 0) return;
+      o = o || {};
+      const m = measure(strings[key] || ''), p = toS(world[0], world[1]);
+      const chipEdge = fs * 2.7 + 6;
+      const fits = (x, y) => y >= 6 && y + m.h <= H - 6 && !(x < chipEdge && y < chipEdge) && !placed.some((b) => x < b.x + b.w + 6 && x + m.w + 6 > b.x && y < b.y + b.h + 6 && y + m.h + 6 > b.y);
+      const yAt = (x) => {
+        if (side === 'above') { const top = Math.min(highestIn(BODY, x - 4, x + m.w + 4), p[1]); return top - gap * (o.gap || 1.4) - m.h; }
+        const bot = Math.max(lowestIn(BODY, x - 4, x + m.w + 4), p[1]); return bot + gap * (o.gap || 1.4);
+      };
+      const x0 = clamp(p[0] - m.w * (0.5 - (o.dx || 0)), 6, Math.max(6, W - m.w - 6));
+      let bx = x0, by = yAt(x0), found = fits(bx, by);
+      for (let n = 1; n <= 50 && !found; n++) for (const d of (o.slide ? [o.slide] : [1, -1])) {
+        const x = x0 + d * n * 8;
+        if (x < 6 || x > W - m.w - 6) continue;
+        const y = yAt(x);
+        if (fits(x, y)) { bx = x; by = y; found = true; break; }
+      }
+      leader(box(m, bx, by, al), p, al);
+    };
+    const fixed = (key, fx, fy, world, al) => { if (al > 0) { const m = measure(strings[key] || ''); leader(box(m, fx * W - m.w / 2, fy * H - m.h / 2, al), toS(world[0], world[1]), al); } };
+    const a1 = vis(S.tHold0 + 0.15, S.tHold1 + 0.1), a2 = vis(S.tHold0 + 1.0, S.tHold1 + 0.1);
+    const aS = S.sc.slow ? pulse(st.ph, S.sc.slow[0] + 0.02, S.sc.slow[0] + 0.10, S.sc.slow[1] - 0.06, S.sc.slow[1] + 0.02) : 0;
+
+    // The beat bar: four words along the bottom, each lit while that part of the stroke is going on.
+    const beats = [strings.k1, strings.k2, strings.k3, strings.k4], pills = [];
+    if (beats[0]) {
+      // Pull: the hands are sweeping. Breathe: the mouth is out of the water. Kick: the feet are pushing back.
+      // Glide: arms and legs are both long. Each is averaged over a tenth of a second, so a word fades on and off.
+      const on = [0, 0, 0, 0], AV = [-0.05, -0.025, 0, 0.025, 0.05];
+      for (const d of AV) {
+        const Q = d ? pose(stateAt(S, t + d), cfg) : P;
+        const now = [pulse(Q.A, 0.01, 0.04, 0.52, 0.56), ramp(Q.mouthY, -0.05, 0.03), pulse(Q.Lg, 0.39, 0.42, 0.73, 0.77), Q.long];
+        for (let i = 0; i < 4; i++) on[i] += now[i] / AV.length;
+      }
+      if (cfg.noGlide) on[3] = 0;
+      const al = ramp(t, 0.05, 0.4) * (1 - ramp(t, S.dur - 0.35, S.dur - 0.05));
+      ctx.font = '700 ' + fs + 'px ' + FONT;
+      const gp = fs * 0.42, hh = fs * 2.0, wMax = Math.max.apply(null, beats.map((b) => ctx.measureText(b).width)) + fs * 1.5;
+      const pw = Math.min(wMax, (W - 16 - 3 * gp) / 4), x0 = (W - 4 * pw - 3 * gp) / 2, y0 = H - hh - Math.max(8, fs * 0.7);
+      for (let i = 0; i < 4; i++) {
+        const x = x0 + i * (pw + gp), a = clamp(on[i], 0, 1), dead = cfg.noGlide && i === 3, gr = 1.5 * a;
+        pills.push({ x, y: y0, w: pw, h: hh });
+        ctx.globalAlpha = al * (dead ? 0.62 : 1);
+        ctx.beginPath(); rr(ctx, x - gr, y0 - gr, pw + 2 * gr, hh + 2 * gr, hh / 2 + gr); ctx.fillStyle = 'rgba(255,255,255,0.90)'; ctx.fill();
+        if (dead) { ctx.setLineDash([4, 3]); ctx.lineWidth = 1.4; ctx.strokeStyle = A; ctx.stroke(); ctx.setLineDash([]); }
+        else { ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,43,84,0.18)'; ctx.stroke(); }
+        if (a > 0.01) { ctx.globalAlpha = al * a; ctx.beginPath(); rr(ctx, x - gr, y0 - gr, pw + 2 * gr, hh + 2 * gr, hh / 2 + gr); ctx.fillStyle = A; ctx.fill(); }
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.globalAlpha = al * (dead ? 0.62 : 1) * (1 - a); ctx.fillStyle = '#002B54'; ctx.fillText(beats[i], x + pw / 2, y0 + hh / 2 + 0.5);
+        ctx.globalAlpha = al * a; ctx.fillStyle = '#ffffff'; ctx.fillText(beats[i], x + pw / 2, y0 + hh / 2 + 0.5);
+      }
+      // the glide is held for a count of two: the numbers pop up over its word, one after the other
+      if (cfg.count && on[3] > 0.01) {
+        const g = pills[3], u = frac(st.ph), r = fs * 0.68;
+        ctx.font = '700 ' + Math.round(fs * 0.92) + 'px ' + FONT;
+        cfg.count.forEach((c, i) => {
+          const a = ramp(u, c, c + 0.035) * on[3] * al;
+          if (a <= 0.01) return;
+          const rr2 = r * (0.7 + 0.3 * ramp(u, c, c + 0.05)), x = g.x + g.w / 2 + (i ? 1 : -1) * r * 1.2, y = g.y - r - Math.max(5, fs * 0.4);
+          ctx.globalAlpha = a;
+          ctx.beginPath(); ctx.arc(x, y, rr2, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = A; ctx.stroke();
+          ctx.fillStyle = A; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), x, y + 0.5);
+        });
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // a label with a line to each of the things it is about
+    const multi = (key, cxw, cyw, targets, al) => { if (al > 0) { const m = measure(strings[key] || ''), c = toS(cxw, cyw), bx = box(m, c[0] - m.w / 2, c[1] - m.h / 2, al); for (const p of targets) leader(bx, toS(p[0], p[1]), al); } };
+    const ankle = P.legN[2], knee = P.legN[1], hand = P.aN.h;
+
+    const a3 = vis(S.tHold0 + 1.9, S.tHold1 + 0.1);
+    if (TOPIC_NAME === 'breast-head') {
+      const top = [P.hc[0] + 0.1, P.hc[1] + HR];
+      if (S.kind === 'bad') {
+        lab('b1', top, 'above', a1, { dx: -0.1 });
+        if (a2 > 0) arrow([P.hip[0] - 0.1, P.hip[1] - 0.55], [P.hip[0] - 0.1, P.hip[1] - 1.25], a2, 0);
+        lab('b2', [P.hip[0] - 0.1, P.hip[1] - 1.35], 'below', a2, { dx: 0 });
+      } else {
+        lab('g1', top, 'above', a1, { dx: -0.1 });
+        lab('g2', [P.hip[0] + 0.2, P.hip[1] - 0.30], 'below', a2, { dx: 0 });
+        fixed('g3', 0.42, 0.16, [P.hc[0] - 0.1, P.hc[1] + HR * 0.9], aS);
+      }
+    } else if (TOPIC_NAME === 'breast-glide') {
+      if (S.kind === 'bad') {
+        if (a1 > 0) arrow([hand[0] - 0.25, hand[1] + 0.02], [hand[0] + 0.05, hand[1] - 0.55], a1, 0.25);
+        lab('b1', [P.aN.w[0] - 0.3, P.aN.w[1] + 0.15], 'above', a1, { dx: -0.1 });
+        if (a2 > 0 && pills.length) { const m = measure(strings.b2 || ''), g = pills[3]; leader(box(m, g.x + g.w / 2 - m.w / 2, g.y - m.h - gap * 2.2, a2), [g.x + g.w / 2, g.y + 1], a2); }
+      } else {
+        lab('g1', [P.aN.w[0] - 0.2, P.aN.w[1] + 0.12], 'above', a1, { dx: 0.2 });
+        fixed('g2', 0.50, 0.68, [P.hc[0] - 0.15, P.hc[1] - HR * 0.95], a2);
+        lab('g3', [(knee[0] + ankle[0]) / 2, (knee[1] + ankle[1]) / 2 + 0.2], 'above', a3, { dx: 0 });
+      }
+    } else if (S.kind === 'bad') {
+      if (a1 > 0) {      // both pushes at once: the hands and the feet are sweeping back together
+        arrow([hand[0] + 0.55, hand[1] + 0.05], [hand[0] - 0.05, hand[1] - 0.35], a1, -0.25);
+        arrow([ankle[0] + 0.35, ankle[1] + 0.50], [ankle[0] - 0.40, ankle[1] + 0.12], a1, 0.25);
+      }
+      multi('b1', -2.75, -2.25, [[P.aN.h[0] - 0.12, P.aN.h[1] + 0.05], [ankle[0] + 0.25, ankle[1] - 0.12]], a1);
+      if (a2 > 0 && pills.length) { const m = measure(strings.b2 || ''), g = pills[3]; leader(box(m, g.x + g.w / 2 - m.w / 2, g.y - m.h - gap * 2.2, a2), [g.x + g.w / 2, g.y + 1], a2); }
+    } else {
+      lab('g1', [P.hc[0] + 0.1, P.hc[1] + HR], 'above', a1, { dx: -0.1 });
+      lab('g2', [(knee[0] + ankle[0]) / 2, (knee[1] + ankle[1]) / 2 - 0.18], 'below', a2, { dx: 0 });
+      fixed('g3', 0.42, 0.16, [P.hip[0] - 0.4, P.hip[1] + 0.30], aS);
+    }
+
+    // part chip
+    {
+      const al = ramp(t, 0.05, 0.4) * (1 - ramp(t, S.dur - 0.35, S.dur - 0.05));
+      const txt = (si === 0 ? strings.ch1 : strings.ch2) || '';
+      ctx.font = '700 ' + fs + 'px ' + FONT;
+      const tw = ctx.measureText(txt).width, hh = fs * 2.0, full = tw + fs * 2.9, x = fs * 0.7, y = fs * 0.7;
+      // the words give way (down to just the icon) on a narrow stage or where a label needs the space
+      let room = W < 440 ? 0 : 1;
+      for (const b of placed) if (b.x < x + full + 8 && b.y < y + hh + 6) room = Math.min(room, 1 - b.al);
+      const ww = lerp(hh, full, room);
+      ctx.globalAlpha = al;
+      ctx.beginPath(); rr(ctx, x, y, ww, hh, hh / 2); ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,43,84,0.18)'; ctx.stroke();
+      const cxi = x + hh / 2, cyi = y + hh / 2, ri = hh * 0.30;
+      ctx.beginPath(); ctx.arc(cxi, cyi, ri, 0, TAU); ctx.fillStyle = A; ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.6, fs * 0.14); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      if (si === 0) { ctx.moveTo(cxi, cyi - ri * 0.5); ctx.lineTo(cxi, cyi + ri * 0.08); ctx.moveTo(cxi, cyi + ri * 0.5); ctx.lineTo(cxi, cyi + ri * 0.52); }
+      else { ctx.moveTo(cxi - ri * 0.45, cyi + ri * 0.02); ctx.lineTo(cxi - ri * 0.1, cyi + ri * 0.38); ctx.lineTo(cxi + ri * 0.48, cyi - ri * 0.34); }
+      ctx.stroke();
+      if (room > 0.02) {
+        ctx.save(); ctx.beginPath(); ctx.rect(x, y, ww - fs * 0.5, hh); ctx.clip();
+        ctx.globalAlpha = al * room; ctx.fillStyle = '#002B54'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(txt, x + hh * 0.92, cyi + 0.5);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // soft fade between the two parts
+    const fd = Math.max(1 - ramp(t, 0, FADE), ramp(t, S.dur - FADE, S.dur));
+    if (fd > 0) { ctx.fillStyle = 'rgba(232,243,250,' + fd.toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+  }
+
+  function rr(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+  }
+
+  function captionKey(tLoop) {
+    const { S, t } = locate(tLoop);
+    const n = t < S.tm.cue ? 1 : t < S.tHold1 + 0.2 ? 2 : 3;
+    return (S.kind === 'bad' ? 'capB' : 'capG') + n;
+  }
+
+  window.SwimAnim = {
+    TOTAL, starts, scenes,
+    attach(canvas) { cv = canvas; ctx = cv.getContext('2d'); FONT = getComputedStyle(document.body).fontFamily || 'sans-serif'; this.resize(); },
+    resize() {
+      if (!cv) return;
+      const r = cv.getBoundingClientRect();
+      W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
+      dpr = Math.min(3, window.devicePixelRatio || 1);
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    },
+    setStrings(s) { strings = s || {}; },
+    render, locate, captionKey, topic: TOPIC_NAME,
+    debug: { pose: (st, S) => pose(st, S.cfg), stateAt, ARMS, LEGS },
+  };
+})();
+
+  },
+  breast3d: function () {
+(() => {
+  'use strict';
+  // ------------------------------------------------------------------
+  // Breaststroke seen from above and from behind.
+  // A small 3D rig (joints in x = forward, y = up, z = sideways) is drawn
+  // as flat shapes. Units: 1 = one head length. y = 0 is the still water.
+  // Each topic has two scenes: "bad" = the habit, "good" = the fix.
+  // ------------------------------------------------------------------
+  const TAU = Math.PI * 2, DEG = Math.PI / 180;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ss = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const ramp = (x, a, b) => ss((x - a) / (b - a));
+  const pulse = (x, a, b, c, d) => ramp(x, a, b) * (1 - ramp(x, c, d));
+  const frac = (x) => x - Math.floor(x);
+  const rnd = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const G = (x, c, w) => Math.exp(-((x - c) / w) * ((x - c) / w));
+
+  // Smooth closed loop through keyframes [phase, v1, v2, ...].
+  function loopSpline(keys) {
+    const n = keys.length, dim = keys[0].length - 1;
+    const tt = (i) => keys[((i % n) + n) % n][0] + Math.floor(i / n);
+    const pv = (i, d) => keys[((i % n) + n) % n][d + 1];
+    const m = [];
+    for (let i = 0; i < n; i++) {
+      const row = [];
+      for (let d = 0; d < dim; d++) row.push((pv(i + 1, d) - pv(i - 1, d)) / (tt(i + 1) - tt(i - 1)));
+      m.push(row);
+    }
+    return (ph) => {
+      ph = frac(ph);
+      let i = -1;
+      for (let j = 0; j < n; j++) if (keys[j][0] <= ph) i = j;
+      const i0 = i === -1 ? n - 1 : i, i1 = (i0 + 1) % n;
+      const t0 = i === -1 ? keys[n - 1][0] - 1 : keys[i0][0];
+      const t1 = i === -1 ? keys[0][0] : i0 === n - 1 ? keys[0][0] + 1 : keys[i1][0];
+      const h = t1 - t0, u = (ph - t0) / h, u2 = u * u, u3 = u2 * u;
+      const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+      const out = new Array(dim);
+      for (let d = 0; d < dim; d++) {
+        out[d] = h00 * keys[i0][d + 1] + h10 * h * m[i0][d] + h01 * keys[i1][d + 1] + h11 * h * m[i1][d];
+      }
+      return out;
+    };
+  }
+
+  const norm3 = (v, L) => { const n = Math.hypot(v[0], v[1], v[2]) || 1e-6; return [v[0] * L / n, v[1] * L / n, v[2] * L / n]; };
+  const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const UPPER = 1.12, FORE = 1.02, HAND = 0.46, HW = 0.66, YC = -0.42, THIGH = 1.45, SHIN = 1.40, FOOT = 0.62;
+
+  // One arm cycle, measured from the shoulder: [phase, elbowX, elbowY, elbowZ, wristX, wristY, wristZ].
+  // +z points out to the side, away from the middle of the body. phase 0 = arms long in front.
+  const ARMS = {
+    // a small pull: the hands press out, scoop in under the chin and shoot forward
+    small: loopSpline([
+      [0.00, 1.10, -0.02, -0.22, 2.08, -0.04, -0.52],
+      [0.10, 1.09, -0.05, 0.05, 2.04, -0.08, 0.12],
+      [0.22, 1.03, -0.10, 0.40, 1.86, -0.28, 0.88],        // the catch: hands wide of the shoulders
+      [0.30, 0.86, -0.20, 0.62, 1.34, -0.85, 1.04],        // elbows high and wide, forearms turning down
+      [0.38, 0.62, -0.38, 0.66, 0.86, -1.10, 0.62],
+      [0.45, 0.40, -0.70, 0.30, 0.78, -0.92, -0.10],       // elbows squeeze in
+      [0.52, 0.32, -0.84, -0.06, 0.88, -0.56, -0.42],      // hands together under the chin
+      [0.60, 0.50, -0.62, -0.14, 1.22, -0.32, -0.50],
+      [0.72, 0.86, -0.28, -0.20, 1.76, -0.10, -0.52],      // shooting forward
+      [0.84, 1.05, -0.06, -0.22, 2.02, -0.04, -0.52],
+      [0.93, 1.10, -0.02, -0.22, 2.08, -0.04, -0.52],
+    ]),
+    // too big: the hands sweep round and all the way back to the hips, then have to come all the way forward
+    hips: loopSpline([
+      [0.00, 1.10, -0.02, -0.22, 2.08, -0.04, -0.52],
+      [0.10, 1.07, -0.06, 0.22, 1.96, -0.12, 0.58],
+      [0.22, 0.78, -0.14, 0.80, 1.36, -0.34, 1.62],
+      [0.34, 0.10, -0.28, 1.02, -0.02, -0.62, 1.86],       // arms out to the sides
+      [0.46, -0.50, -0.30, 0.66, -1.10, -0.52, 1.00],
+      [0.58, -0.95, -0.24, 0.14, -1.92, -0.30, 0.10],      // hands at the hips
+      [0.66, -0.84, -0.34, 0.16, -1.50, -0.56, -0.18],     // elbows bend, the hands slide in under the tummy
+      [0.76, -0.14, -0.78, 0.24, 0.42, -0.76, -0.34],
+      [0.86, 0.70, -0.40, -0.10, 1.56, -0.22, -0.48],
+      [0.94, 1.06, -0.06, -0.22, 2.03, -0.04, -0.52],
+    ]),
+  };
+  // One leg cycle as joint angles in degrees: [phase, hip bend, knee out, knee bend, foot out, ankle flex 0..1].
+  // phase 0 = legs long and together.
+  const LEGS = {
+    // whip kick: knees stay narrow, heels come up, the feet turn out and whip round
+    whip: loopSpline([
+      [0.00, 0, 3, 0, 0, 0], [0.12, 8, 5, 30, 1, 0.35], [0.25, 20, 9, 68, 2, 0.85], [0.36, 29, 12, 95, 4, 1.0],
+      [0.42, 32, 13, 100, 12, 1.0], [0.50, 29, 16, 84, 40, 1.0], [0.58, 18, 14, 52, 34, 0.9], [0.66, 9, 8, 20, 14, 0.6],
+      [0.73, 2, 3, 3, 3, 0.2], [0.80, -2, 3, 0, 0, 0], [0.90, -1, 3, 0, 0, 0],
+    ]),
+    // frog kick: the knees pull wide and forward under the tummy, the feet stay behind
+    frog: loopSpline([
+      [0.00, 0, 3, 0, 0, 0], [0.12, 18, 20, 35, -8, 0.1], [0.25, 45, 40, 80, -22, 0.3], [0.36, 66, 52, 112, -32, 0.5],
+      [0.42, 72, 55, 118, -34, 0.6], [0.50, 60, 50, 95, -22, 0.6], [0.58, 36, 36, 55, -8, 0.4], [0.66, 16, 18, 22, 0, 0.2],
+      [0.73, 4, 5, 4, 0, 0], [0.80, -2, 3, 0, 0, 0], [0.90, -1, 3, 0, 0, 0],
+    ]),
+    // a pointed foot: this leg kicks down and back like a dolphin kick instead of whipping round
+    point: loopSpline([
+      [0.00, 0, 3, 0, 0, 0], [0.12, 8, 4, 20, 0, 0], [0.25, 18, 5, 42, 0, 0], [0.36, 25, 5, 54, 0, 0],
+      [0.42, 27, 5, 56, 0, 0], [0.50, 30, 4, 44, 0, 0], [0.58, 32, 3, 22, 0, 0], [0.66, 21, 3, 6, 0, 0],
+      [0.73, 9, 3, 0, 0, 0], [0.80, 1, 3, 0, 0, 0], [0.90, 0, 3, 0, 0, 0],
+    ]),
+  };
+  const liftOf = (a) => pulse(a, 0.14, 0.45, 0.54, 0.92);
+  const legOpen = (l) => pulse(l, 0.04, 0.36, 0.46, 0.74);
+  const armPush = (a) => pulse(a, 0.16, 0.28, 0.42, 0.50);
+  const legPush = (l) => pulse(l, 0.42, 0.50, 0.66, 0.74);
+  const armRec = (a) => pulse(a, 0.50, 0.60, 0.80, 0.92);
+
+  const DT = 1 / 120;
+  const track = (pts) => {
+    const lin = (ph) => {
+      const n = Math.floor(ph), u = ph - n;
+      let i = 0; while (i < pts.length - 2 && u > pts[i + 1][0]) i++;
+      const a = pts[i], b = pts[i + 1];
+      return n + a[1] + (b[1] - a[1]) * clamp((u - a[0]) / (b[0] - a[0]), 0, 1);
+    };
+    const w = 0.016;
+    return (ph) => (lin(ph - 2 * w) + 2 * lin(ph - w) + 3 * lin(ph) + 2 * lin(ph + w) + lin(ph + 2 * w)) / 9;
+  };
+  const STILL = () => 0;                                             // arms held long in front: kick only
+  const KICK = track([[0, 0], [0.08, 0], [0.42, 0.42], [0.50, 0.47], [0.64, 0.75], [0.72, 1], [1, 1]]);
+  const ARM_T = track([[0, 0], [0.11, 0.22], [0.25, 0.48], [0.29, 0.56], [0.43, 1], [1, 1]]);
+  const LEG_T = track([[0, 0], [0.24, 0], [0.36, 0.40], [0.475, 0.75], [0.54, 1], [1, 1]]);
+
+  // ------------------------------------------------------------------
+  // Topics. T = seconds for one whole stroke.
+  // ------------------------------------------------------------------
+  const BASE = { T: 2.6, arms: 'small', legL: 'whip', legR: 'whip', arm: STILL, leg: KICK, breathe: false, v0: 1.4, power: 1, drag: 0, tv: { VW: 10.6, cx: -1.55 } };
+  const TOPICS = {
+    'breast-kick': { view: 'top',
+      bad: { script: { ph0: 1.30, pre: [2.20, 0.6], freezePh: 2.44, hold: 3.8, endPh: 3.95, slow: null, marks: { cue: 1.0 } },
+        legL: 'frog', legR: 'frog', power: 0.55, drag: 2.2, tv: { VW: 8.6, cx: -2.3 } },
+      good: { script: { ph0: 1.30, pre: [2.20, 0.55], freezePh: 2.455, hold: 4.0, endPh: 3.95, slow: [2.50, 2.80, 0.42], marks: { cue: 1.0 } },
+        tv: { VW: 8.6, cx: -2.3 } },
+    },
+    'breast-feet': { view: 'back',
+      bad: { script: { ph0: 1.30, pre: [2.25, 0.6], freezePh: 2.50, hold: 3.8, endPh: 3.95, slow: null, marks: { cue: 1.0 } },
+        legR: 'point', power: 0.6 },
+      good: { script: { ph0: 1.30, pre: [2.25, 0.55], freezePh: 2.50, hold: 4.0, endPh: 3.95, slow: [2.52, 2.80, 0.42], marks: { cue: 1.0 } } },
+    },
+    'breast-pull': { view: 'top',
+      bad: { script: { ph0: 0.70, pre: [1.95, 0.6], freezePh: 2.285, hold: 3.8, endPh: 3.75, slow: null, marks: { cue: 1.0 } },
+        T: 3.0, arms: 'hips', breathe: true, drag: 0.5,
+        arm: track([[0, 0], [0.30, 0.60], [0.36, 0.66], [0.62, 1], [1, 1]]),
+        leg: track([[0, 0], [0.40, 0], [0.54, 0.40], [0.66, 0.75], [0.74, 1], [1, 1]]) },
+      good: { script: { ph0: 0.70, pre: [1.95, 0.55], freezePh: 2.125, hold: 4.0, endPh: 3.75, slow: [2.15, 2.46, 0.42], marks: { cue: 1.0 } },
+        T: 2.7, breathe: true, arm: ARM_T, leg: LEG_T },
+    },
+  };
+  const TOPIC_NAME = window.SWIM_TOPIC && TOPICS[window.SWIM_TOPIC] ? window.SWIM_TOPIC : 'breast-kick';
+  const VIEW = window.SWIM_VIEW || TOPICS[TOPIC_NAME].view;
+  const mk = (kind) => Object.assign({ kind }, BASE, TOPICS[TOPIC_NAME][kind]);
+  const limbs = (cfg, ph) => { const A = frac(cfg.arm(ph)), Lg = frac(cfg.leg(ph)); return { A, Lg, lift: cfg.breathe ? liftOf(A) : 0 }; };
+
+  // ------------------------------------------------------------------
+  // Timeline: each scene is stepped once at load, so any moment can be drawn directly.
+  // ------------------------------------------------------------------
+  function buildScene(cfg) {
+    const sc = cfg.script, dph = 1 / cfg.T;
+    let v = cfg.v0, X = 0, Xc = 0, vc = cfg.v0;
+    const CW = 1.1;
+    const step = (ph, dt) => {
+      const { A, Lg, lift } = limbs(cfg, ph);
+      const push = 7.5 * armPush(A) + 15 * cfg.power * legPush(Lg) * (1 - 0.3 * lift);
+      const brake = 0.36 + (2.4 + cfg.drag) * legOpen(Lg) + (0.9 + cfg.drag) * armRec(A) + 1.3 * lift;
+      v += (push - brake * v) * dt; X += v * dt;
+      vc += (CW * CW * (X - Xc) + 2 * CW * (v - vc)) * dt; Xc += vc * dt;
+    };
+    for (let ph = sc.ph0 - 5; ph < sc.ph0 - 1e-9; ph += DT * dph) step(ph, DT);
+    X -= Xc; Xc = 0;
+    const tau = [], phA = [], XA = [], dxA = [], vA = [], ev = { kick: [] }, tm = {};
+    let t = 0, ta = 0, ph = sc.ph0, mode = 0, holdT = 0, upT = 0, tHold0 = -1, tHold1 = -1;
+    const DEC = 0.045;
+    for (let i = 0; i < 120 * 45; i++) {
+      tau.push(ta); phA.push(ph); XA.push(Xc); dxA.push(X - Xc); vA.push(v);
+      if (ph >= sc.endPh) break;
+      let rate = 1;
+      for (const name in sc.marks) if (!(name in tm) && ph >= sc.marks[name]) tm[name] = t;
+      if (mode === 0) {
+        const pre = lerp(1, sc.pre[1], ramp(ph, sc.pre[0], sc.pre[0] + 0.06));
+        if (ph >= sc.freezePh) { mode = 1; holdT = 0; tHold0 = t; rate = 0; }
+        else if (ph > sc.freezePh - DEC) rate = lerp(pre, 0.10, ss((ph - (sc.freezePh - DEC)) / DEC));
+        else rate = pre;
+      } else if (mode === 1) {
+        rate = 0; holdT += DT;
+        if (holdT >= sc.hold) { mode = 2; upT = 0; tHold1 = t; }
+      } else if (mode === 2) {
+        upT += DT; rate = lerp(0.10, 1, ss(upT / 0.45));
+        if (upT >= 0.45) mode = 3;
+      }
+      if (mode === 3 && sc.slow) rate *= 1 - (1 - sc.slow[2]) * pulse(ph, sc.slow[0], sc.slow[0] + 0.06, sc.slow[1] - 0.06, sc.slow[1]);
+      const dta = DT * rate, ph2 = ph + dta * dph;
+      if (dta > 0) {
+        const p0 = limbs(cfg, ph), p1 = limbs(cfg, ph2);
+        if (p0.Lg < 0.60 && p1.Lg >= 0.60) { const R = rig({ ph: ph2, dx: X - Xc }, cfg); ev.kick.push({ tau: ta, X: Xc, k: ev.kick.length, feet: [R.legL, R.legR].map((l) => [l.pts[3][0] + X - Xc, l.pts[3][1], l.pts[3][2]]) }); }
+        step(ph, dta);
+      }
+      ta += dta; ph = ph2; t += DT;
+    }
+    return { kind: cfg.kind, cfg, sc, n: tau.length, dur: (tau.length - 1) * DT, tau, ph: phA, X: XA, dx: dxA, v: vA, ev, tHold0, tHold1, tm };
+  }
+  function stateAt(S, t) {
+    const f = clamp(t / DT, 0, S.n - 1), i = Math.floor(f), j = Math.min(S.n - 1, i + 1), u = f - i;
+    return { ph: lerp(S.ph[i], S.ph[j], u), tau: lerp(S.tau[i], S.tau[j], u), X: lerp(S.X[i], S.X[j], u), dx: lerp(S.dx[i], S.dx[j], u), v: lerp(S.v[i], S.v[j], u) };
+  }
+
+  // ------------------------------------------------------------------
+  // Rig: where every joint is, in 3D, for a given moment.
+  // ------------------------------------------------------------------
+  const ST = [[0.26, 0.44, 0.90], [0.08, 0.70, 1.30], [-0.50, 0.74, 1.22], [-1.05, 0.62, 0.98], [-1.70, 0.66, 1.06], [-2.18, 0.56, 0.90], [-2.40, 0.30, 0.50]];
+  function rig(st, cfg) {
+    const { A, Lg, lift } = limbs(cfg, st.ph);
+    const arm = (sgn) => {
+      const q = ARMS[cfg.arms](A), s = [0.05, YC + 0.30 * lift, sgn * HW];
+      const e = add3(s, norm3([q[0], q[1], q[2] * sgn], UPPER));
+      const f = norm3([q[3] - q[0], q[4] - q[1], (q[5] - q[2]) * sgn], FORE);
+      const w = add3(e, f), h = add3(w, [f[0] * HAND / FORE, f[1] * HAND / FORE, f[2] * HAND / FORE]);
+      return { s, e, w, h, sgn };
+    };
+    const leg = (sgn, name) => {
+      const q = LEGS[name](Lg), a1 = q[0] * DEG, a2 = a1 - q[2] * DEG, hip = [-2.05, YC - 0.22 * legOpen(Lg), sgn * 0.20];
+      const kn = add3(hip, norm3([-Math.cos(a1), -Math.sin(a1), sgn * Math.tan(q[1] * DEG)], THIGH));
+      const sd = norm3([-Math.cos(a2), -Math.sin(a2), sgn * Math.tan(q[3] * DEG)], 1), an = add3(kn, [sd[0] * SHIN, sd[1] * SHIN, sd[2] * SHIN]);
+      // the foot: pointed, it carries on from the shin; flexed and turned out, the toes point to the side
+      const fl = clamp(q[4], 0, 1);
+      const to = add3(an, norm3([lerp(sd[0], -0.12, fl), lerp(sd[1], -0.30, fl), lerp(sd[2], sgn * 1.0, fl)], FOOT * lerp(1, 0.92, fl)));
+      return { pts: [hip, kn, an, to], flex: fl, sgn };
+    };
+    const torso = ST.map(([x, d, w]) => { const u = clamp((0.08 - x) / 2.26, 0, 1); return { c: [x, YC + 0.30 * lift * (1 - u), 0], d, w, r: 0, th: 0 }; });
+    return { roll: 0, A, Lg, lift, armL: arm(1), armR: arm(-1), legL: leg(1, cfg.legL), legR: leg(-1, cfg.legR), torso,
+      head: { c: [0.92 - 0.10 * lift, YC + 0.08 + 0.75 * lift, 0], th: 0 }, neck: [0.22, YC + 0.04 + 0.30 * lift, 0] };
+  }
+
+  // ------------------------------------------------------------------
+  // Drawing helpers
+  // ------------------------------------------------------------------
+  const C = {
+    skin: '#f1c39e', skinLine: '#b3764f', suit: '#002B54', suitLine: '#00152b', suitLight: '#1f5aa0', stripe: '#8cc4ec',
+    cap: '#ffffff', capLine: '#8097b1', goggle: '#0b1f40', lens: '#a8dcf6',
+  };
+  const LW = 0.03, ARM_R = [0.19, 0.155, 0.105, 0.12], LEG_R = [0.27, 0.205, 0.14, 0.075];
+  function capsule(ctx, a, b, r1, r2) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1e-6;
+    const ang = Math.atan2(dy, dx), be = Math.acos(clamp((r1 - r2) / d, -1, 1));
+    ctx.beginPath();
+    ctx.arc(a[0], a[1], r1, ang + be, ang + TAU - be, false);
+    ctx.arc(b[0], b[1], r2, ang - be, ang + be, false);
+    ctx.closePath();
+  }
+  // A chain of tapered segments with one outline around the whole limb.
+  function chain(ctx, pts, rad, fill, line, lw) {
+    ctx.fillStyle = line;
+    for (let i = 0; i < pts.length - 1; i++) { capsule(ctx, pts[i], pts[i + 1], rad[i] + lw, rad[i + 1] + lw); ctx.fill(); }
+    ctx.fillStyle = fill;
+    for (let i = 0; i < pts.length - 1; i++) { capsule(ctx, pts[i], pts[i + 1], rad[i], rad[i + 1]); ctx.fill(); }
+  }
+  const hex = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  // a colour seen through water: s = 0 in the air, 1 well under the surface
+  const wet = (c, s) => {
+    const [r, g, b] = hex(c), m = [(r * 0.84) * 0.84 + 13, (g * 0.93) * 0.84 + 28, (b * 0.97) * 0.84 + 38];
+    return 'rgb(' + Math.round(lerp(r, m[0], s)) + ',' + Math.round(lerp(g, m[1], s)) + ',' + Math.round(lerp(b, m[2], s)) + ')';
+  };
+
+  // Simple cap mark, drawn in a 1-wide box with y pointing down: three crescents for the dolphin
+  // (navy, grey, light blue) and a light blue bar where the team name sits.
+  function crescent(c, cx, cy, R, dir, half, thick) {
+    const t = ((R - thick) * (R - thick) - R * R) / (2 * (R - thick - R * Math.cos(half))), r2 = R - thick - t;
+    const a = Math.atan2(R * Math.sin(half), R * Math.cos(half) - t);
+    c.beginPath(); c.arc(cx, cy, R, dir - half, dir + half);
+    c.arc(cx + t * Math.cos(dir), cy + t * Math.sin(dir), r2, dir + a, dir - a, true); c.closePath(); c.fill();
+  }
+  function capMark(c) {
+    c.fillStyle = '#002B54'; crescent(c, -0.03, 0.02, 0.43, -2.25, 2.05, 0.10);
+    c.fillStyle = '#7fd3f5'; crescent(c, 0.00, -0.07, 0.41, 1.55, 1.05, 0.085);
+    c.fillStyle = '#566168'; crescent(c, 0.00, 0.03, 0.30, -1.80, 1.80, 0.15);
+    c.fillStyle = '#7fd3f5'; c.beginPath(); c.moveTo(-0.08, 0.12); c.lineTo(0.47, 0.12); c.arc(0.47, 0.19, 0.07, -Math.PI / 2, Math.PI / 2); c.lineTo(-0.08, 0.26); c.arc(-0.08, 0.19, 0.07, Math.PI / 2, -Math.PI / 2); c.closePath();
+    c.lineWidth = 0.05; c.strokeStyle = '#ffffff'; c.stroke(); c.fill();
+  }
+  let cv, ctx, W = 0, H = 0, dpr = 1, FONT = 'sans-serif';
+  let strings = {};
+  const scenes = [buildScene(mk('bad')), buildScene(mk('good'))];
+  const FADE = 0.35;
+  const TOTAL = scenes[0].dur + scenes[1].dur;
+  const starts = [0, scenes[0].dur];
+  function locate(tLoop) {
+    tLoop = ((tLoop % TOTAL) + TOTAL) % TOTAL;
+    return tLoop < scenes[0].dur ? { i: 0, S: scenes[0], t: tLoop } : { i: 1, S: scenes[1], t: tLoop - scenes[0].dur };
+  }
+  function limb(obs, pts, rad, fill, line) {
+    chain(ctx, pts, rad.map((r, i) => r * pts[i][2]), fill, line, LW * pts[0][2]);
+    if (obs) for (let i = 0; i < pts.length - 1; i++) for (let u = 0; u <= 1.001; u += 0.25) obs.push([lerp(pts[i][0], pts[i + 1][0], u), lerp(pts[i][1], pts[i + 1][1], u), lerp(rad[i] * pts[i][2], rad[i + 1] * pts[i + 1][2], u)]);
+  }
+  const mid2 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
+
+  // ------------------------------------------------------------------
+  // Back view: seen from behind and above, so the swimmer goes away up the
+  // picture and the feet are the nearest thing. Everything is under water.
+  // ------------------------------------------------------------------
+  const BV = { VW: 7.8, e: 32 * DEG, cx: -3.5, at: 0.57 };
+  function drawBack(R, S, st, obs) {
+    const k = W / BV.VW, se = Math.sin(BV.e), ce = Math.cos(BV.e), y0 = H * BV.at;
+    const pr = (p) => [W / 2 - p[2] * k, y0 - ((p[0] + st.dx - BV.cx) * se + (p[1] - YC) * ce) * k, k];
+    // floor: tiles sliding toward the viewer, and the black line down the middle of the lane
+    let g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#74c6ef'); g.addColorStop(0.5, '#62b9ea'); g.addColorStop(1, '#4fa9e3');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(0,43,84,0.085)';
+    const tile = 1.6, off = st.X % tile, fy = 2.4 * ce * k;          // the floor lies well below the swimmer
+    for (let x = -8 * tile - off; x < 9 * tile; x += tile) { const y = y0 - (x - BV.cx) * se * k + fy; if (y > -4 && y < H + 4) ctx.fillRect(0, y, W, Math.max(1, 0.04 * k)); }
+    for (let z = -4.5 * tile; z < 5 * tile; z += tile) ctx.fillRect(W / 2 - z * k, 0, Math.max(1, 0.04 * k), H);
+    ctx.fillStyle = 'rgba(0,43,84,0.36)'; ctx.fillRect(W / 2 - 0.36 * k, 0, 0.72 * k, H);
+    ctx.lineWidth = 0.07 * k; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+    for (let j = 0; j < 7; j++) {
+      const zb = (j - 3) * 1.05;
+      ctx.beginPath();
+      for (let yy = -0.5; yy <= H / k + 0.5; yy += 0.2) {
+        const xw = yy / se + st.X, z = zb + 0.22 * Math.sin(0.9 * xw + j * 1.9 + 0.6 * st.tau) + 0.11 * Math.sin(2.3 * xw - 0.9 * st.tau + j);
+        if (yy === -0.5) ctx.moveTo(W / 2 - z * k, H - yy * k); else ctx.lineTo(W / 2 - z * k, H - yy * k);
+      }
+      ctx.stroke();
+    }
+
+    // ---- swimmer, far parts first: arms, head, body, then the legs and feet
+    const skin = wet(C.skin, 0.45), skinL = wet(C.skinLine, 0.45), suit = wet(C.suit, 0.35), suitL = wet(C.suitLine, 0.35);
+    // shadow on the floor
+    ctx.save(); ctx.translate(0.35 * k, 1.05 * k);
+    const sh = 'rgba(40,120,190,0.30)';
+    for (const Lg of [R.legL, R.legR]) limb(null, Lg.pts.map(pr), LEG_R, sh, sh);
+    for (const t of R.torso) { const q = pr(t.c); ctx.beginPath(); ctx.ellipse(q[0], q[1], t.w / 2 * k, (t.d / 2 * ce + 0.14) * k, 0, 0, TAU); ctx.fillStyle = sh; ctx.fill(); }
+    ctx.restore();
+    for (const a of [R.armL, R.armR]) limb(null, [pr(a.s), pr(a.e), pr(a.w), pr(a.h)], ARM_R, skin, skinL);
+    const hq = pr(R.head.c), ha = 0.43 * k, hb = 0.50 * k, hl = LW * k;
+    ctx.beginPath(); ctx.ellipse(hq[0], hq[1], ha + hl, hb + hl, 0, 0, TAU); ctx.fillStyle = wet(C.capLine, 0.3); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(hq[0], hq[1], ha, hb, 0, 0, TAU); ctx.fillStyle = wet(C.cap, 0.3); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(hq[0] - ha, hq[1] + 0.02 * k); ctx.quadraticCurveTo(hq[0], hq[1] + 0.22 * k, hq[0] + ha, hq[1] + 0.02 * k); ctx.lineWidth = 0.085 * k; ctx.strokeStyle = wet(C.goggle, 0.3); ctx.stroke();
+    // body: slices from the shoulders back to the hips
+    const sl = [];
+    for (let i = 0; i < R.torso.length - 1; i++) for (let u = 0; u < 1; u += 0.34) { const a = R.torso[i], b = R.torso[i + 1]; sl.push({ c: mid2(a.c, b.c, u), w: lerp(a.w, b.w, u), d: lerp(a.d, b.d, u) }); }
+    sl.push(R.torso[R.torso.length - 1]);
+    for (let pass = 0; pass < 2; pass++) for (const t of sl) {
+      const q = pr(t.c), gr = pass ? 0 : LW * k;
+      ctx.beginPath(); ctx.ellipse(q[0], q[1], t.w / 2 * k + gr, (t.d / 2 * ce + 0.10) * k + gr, 0, 0, TAU); ctx.fillStyle = pass ? suit : suitL; ctx.fill();
+    }
+    { const a = pr(R.torso[1].c), b = pr(R.torso[4].c); ctx.beginPath(); ctx.moveTo(a[0], a[1] + 0.1 * k); ctx.lineTo(b[0], b[1]); ctx.lineWidth = 0.06 * k; ctx.lineCap = 'round'; ctx.strokeStyle = wet(C.stripe, 0.35); ctx.globalAlpha = 0.7; ctx.stroke(); ctx.globalAlpha = 1; }
+    for (const t of R.torso) obs.push(pr(t.c).slice(0, 2).concat([t.w / 2 * k]));
+    obs.push([hq[0], hq[1], hb]);
+    const feet = [];
+    for (const Lg of [R.legL, R.legR]) {
+      const q = Lg.pts.map(pr);
+      limb(obs, [q[0], q[1]], LEG_R.slice(0, 2), skin, skinL);
+      limb(null, [q[0], mid2(q[0], q[1], 0.58)], [0.29, 0.245], suit, suitL);
+      feet.push({ q, Lg });
+    }
+    for (const f of feet) limb(obs, [f.q[1], f.q[2]], LEG_R.slice(1, 3), skin, skinL);
+    for (const f of feet) {
+      const q = f.q, an = q[2], to = q[3], fl = f.Lg.flex, fs2 = wet(C.skin, 0.25), fl2 = wet(C.skinLine, 0.25);
+      limb(obs, [an, to], [0.13, 0.10], fs2, fl2);
+      // the sole shows pale when the foot is flexed and turned out
+      const ang = Math.atan2(to[1] - an[1], to[0] - an[0]), len = Math.hypot(to[0] - an[0], to[1] - an[1]);
+      ctx.save(); ctx.translate(lerp(an[0], to[0], 0.55), lerp(an[1], to[1], 0.55) + 0.02 * k); ctx.rotate(ang);
+      ctx.beginPath(); ctx.ellipse(0, 0, Math.max(0.03 * k, len * 0.40), 0.058 * k, 0, 0, TAU); ctx.fillStyle = 'rgba(255,240,228,' + (0.80 * fl).toFixed(3) + ')'; ctx.fill();
+      ctx.restore();
+    }
+    // a kick that pushes leaves a swirl of bubbles behind each foot
+    for (const eK of S.ev.kick) {
+      const age = st.tau - eK.tau;
+      if (age < 0 || age > 1.0) continue;
+      const drift = st.X - eK.X, al = ramp(age, 0, 0.08) * (1 - ramp(age, 0.5, 1.0));
+      for (const f of eK.feet) for (let j = 0; j < 7; j++) {
+        const n = eK.k * 7.3 + j * 2.9 + f[2], back = (0.2 + 0.7 * rnd(n)) * (1 - Math.exp(-age / 0.30));
+        const q = pr([f[0] - st.dx - drift - back + 0.3 * (rnd(n + 1) - 0.5), f[1] + 0.3 * (rnd(n + 4) - 0.5), f[2] * (1 - 0.25 * ramp(age, 0, 0.6)) + 0.5 * (rnd(n + 2) - 0.5)]);
+        ctx.beginPath(); ctx.arc(q[0], q[1], (0.04 + 0.06 * rnd(n + 3)) * k, 0, TAU);
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.5 * al).toFixed(3) + ')'; ctx.fill();
+      }
+    }
+    return { k, pr, hq, feet };
+  }
+
+  // ------------------------------------------------------------------
+  // Top view: looking straight down, swimming to the right along the black line.
+  // ------------------------------------------------------------------
+  function drawTop(R, S, st, obs) {
+    const cfg = S.cfg, TV = cfg.tv, k = W / TV.VW, V = Math.max(0.6, st.v), dx = st.dx;
+    const pr = (p) => [W / 2 + (p[0] + dx - TV.cx) * k, H / 2 - p[2] * k, k];
+    const xl = TV.cx - W / 2 / k, xr = TV.cx + W / 2 / k, zt = H / 2 / k;
+    const sub = (y) => ramp(-y, 0.0, 0.45);                      // how far under the water a part is
+    // everything is worked out first, because the shadow on the floor is drawn before the swimmer
+    const legs = [R.legL, R.legR].map((Lg) => Lg.pts.map(pr));
+    const arms = [R.armL, R.armR].map((a) => {
+      const s = pr(a.s), e = pr(a.e), w = pr(a.w), h = pr(a.h);
+      const yu = (a.s[1] + a.e[1]) / 2, yf = (a.e[1] + a.h[1]) / 2, du = yu < -0.10, df = yf < -0.10;
+      const parts = du === df ? [{ deep: du, pts: [s, e, w, h], rad: ARM_R, y: (yu + yf) / 2 }] : [{ deep: du, pts: [s, e], rad: ARM_R.slice(0, 2), y: yu }, { deep: df, pts: [e, w, h], rad: ARM_R.slice(1), y: yf }];
+      return { s, e, parts, ys: a.s[1] };
+    });
+    const edge = (sgn) => R.torso.map((t) => { const hw = Math.hypot(t.w / 2 * Math.cos(t.r), t.d / 2 * Math.sin(t.r)); return pr([t.c[0] - Math.sin(t.th) * sgn * hw, 0, t.c[2] + Math.cos(t.th) * sgn * hw]); });
+    const ring = edge(1).concat(edge(-1).reverse());
+    const torsoPath = () => {
+      const n = ring.length; ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const p0 = ring[i], p1 = ring[(i + 1) % n], p2 = ring[(i + 2) % n];
+        if (i === 0) ctx.moveTo((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2);
+        ctx.quadraticCurveTo(p1[0], p1[1], (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2);
+      }
+      ctx.closePath();
+    };
+    const hq = pr(R.head.c), HA = 0.64 * k * (1 - 0.10 * R.lift), HB = 0.43 * k;
+
+    // floor
+    let g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#6fc3ee'); g.addColorStop(0.5, '#62b9ea'); g.addColorStop(1, '#54aee6');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // shadow of the swimmer on the floor
+    ctx.save(); ctx.translate(0.30 * k, 0.50 * k);
+    const sh = '#4fa4de';
+    for (const q of legs) limb(null, q, LEG_R, sh, sh);
+    for (const a of arms) for (const p of a.parts) limb(null, p.pts, p.rad, sh, sh);
+    torsoPath(); ctx.fillStyle = sh; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(hq[0], hq[1], HA, HB, -R.head.th, 0, TAU); ctx.fill();
+    ctx.restore();
+    // tile joints, and the black line down the middle of the lane
+    ctx.fillStyle = 'rgba(0,43,84,0.085)';
+    const tile = 1.6, off = st.X % tile;
+    for (let x = Math.floor(xl / tile) * tile - off; x < xr + tile; x += tile) ctx.fillRect(W / 2 + (x - TV.cx) * k, 0, Math.max(1, 0.04 * k), H);
+    for (let z = -Math.ceil(zt / tile) * tile + tile / 2; z < zt; z += tile) ctx.fillRect(0, H / 2 - z * k, W, Math.max(1, 0.04 * k));
+    ctx.fillStyle = 'rgba(0,43,84,0.36)'; ctx.fillRect(0, H / 2 - 0.36 * k, W, 0.72 * k);
+    // ripples of light on the floor
+    ctx.lineWidth = 0.07 * k; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+    for (let j = 0; j < 8; j++) {
+      const zb = (j - 3.5) * 0.95;
+      ctx.beginPath();
+      for (let x = xl; x <= xr + 0.2; x += 0.2) {
+        const xw = x + st.X, z = zb + 0.22 * Math.sin(0.9 * xw + j * 1.9 + 0.6 * st.tau) + 0.11 * Math.sin(2.3 * xw - 0.9 * st.tau + j);
+        if (x === xl) ctx.moveTo(W / 2 + (x - TV.cx) * k, H / 2 - z * k); else ctx.lineTo(W / 2 + (x - TV.cx) * k, H / 2 - z * k);
+      }
+      ctx.stroke();
+    }
+
+    // ---- swimmer, deepest parts first
+    const armPart = (p) => { const s = sub(p.y + 0.15); limb(obs, p.pts, p.rad, wet(C.skin, s), wet(C.skinLine, s)); };
+    for (const a of arms) for (const p of a.parts) if (p.deep) armPart(p);
+    for (const q of legs) {
+      limb(obs, q, LEG_R, wet(C.skin, 0.85), wet(C.skinLine, 0.85));
+      limb(null, [q[0], mid2(q[0], q[1], 0.58)], [0.29, 0.245], wet(C.suit, 0.6), wet(C.suitLine, 0.6));
+    }
+    const nq = pr(R.neck);
+    limb(null, [nq, mid2(nq, hq, 0.6)], [0.22, 0.20], wet(C.skin, 0.25), wet(C.skinLine, 0.25));
+    torsoPath(); ctx.fillStyle = wet(C.suit, 0.35); ctx.fill();
+    ctx.lineWidth = LW * 2 * k; ctx.lineJoin = 'round'; ctx.strokeStyle = wet(C.suitLine, 0.35); ctx.stroke();
+    // side stripes: as the body rolls, one slides onto the back and the other goes under
+    ctx.save(); torsoPath(); ctx.clip();
+    for (const sgn of [1, -1]) {
+      const al = sgn * 78 * DEG;
+      ctx.beginPath();
+      for (let i = 1; i <= 4; i++) { const t = R.torso[i], o = t.w / 2 * Math.sin(al + t.r), q = pr([t.c[0] - Math.sin(t.th) * o, 0, t.c[2] + Math.cos(t.th) * o]); if (i === 1) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]); }
+      ctx.globalAlpha = ramp(Math.cos(al + R.roll), -0.05, 0.25);
+      ctx.lineWidth = 0.07 * k; ctx.lineCap = 'round'; ctx.strokeStyle = wet(C.stripe, 0.3); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.restore();
+    for (const t of R.torso) obs.push(pr(t.c).slice(0, 2).concat([t.w / 2 * k]));
+    for (const a of arms) limb(null, [a.s, mid2(a.s, a.e, 0.42)], [0.215, 0.19], wet(C.suit, sub(a.ys + 0.2) * 0.6), wet(C.suitLine, sub(a.ys + 0.2) * 0.6));
+
+    // ---- water surface: wake from the shoulders, rings where the hands go in, foam at the feet
+    ctx.lineCap = 'round';
+    for (const sgn of [1, -1]) {
+      const x0 = W / 2 + (0.2 + dx - TV.cx) * k, x1 = x0 - V * 1.3 * k;
+      const gw = ctx.createLinearGradient(x0, 0, x1, 0);
+      gw.addColorStop(0, 'rgba(255,255,255,' + (0.10 + 0.10 * clamp(st.v / 2, 0, 1.5)).toFixed(3) + ')'); gw.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.beginPath(); ctx.moveTo(x0, H / 2 - sgn * 0.80 * k); ctx.lineTo(x1, H / 2 - sgn * (0.80 + 0.36 * 1.3) * k);
+      ctx.lineWidth = 0.05 * k; ctx.strokeStyle = gw; ctx.stroke();
+    }
+    // a kick that pushes leaves a swirl of bubbles behind each foot
+    for (const eK of S.ev.kick) {
+      const age = st.tau - eK.tau;
+      if (age < 0 || age > 1.0) continue;
+      const drift = st.X - eK.X, al = ramp(age, 0, 0.08) * (1 - ramp(age, 0.5, 1.0));
+      for (const f of eK.feet) for (let j = 0; j < 7; j++) {
+        const q = eK.k * 7.3 + j * 2.9 + f[2], back = (0.2 + 0.7 * rnd(q)) * (1 - Math.exp(-age / 0.30));
+        const bx = f[0] - drift - back + 0.3 * (rnd(q + 1) - 0.5), bz = f[2] * (1 - 0.25 * ramp(age, 0, 0.6)) + 0.5 * (rnd(q + 2) - 0.5);
+        ctx.beginPath(); ctx.arc(W / 2 + (bx - TV.cx) * k, H / 2 - bz * k, (0.04 + 0.06 * rnd(q + 3)) * k, 0, TAU);
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.5 * al).toFixed(3) + ')'; ctx.fill();
+      }
+    }
+
+    // ---- head: the back of the cap, with the goggle strap across it
+    ctx.save(); ctx.translate(hq[0], hq[1]); ctx.rotate(-R.head.th);
+    ctx.beginPath(); ctx.ellipse(0, 0, HA + LW * k, HB + LW * k, 0, 0, TAU); ctx.fillStyle = C.capLine; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 0, HA, HB, 0, 0, TAU); ctx.fillStyle = C.cap; ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, HA, HB, 0, 0, TAU); ctx.clip();
+    ctx.beginPath(); ctx.ellipse(0.50 * HA, 0, HA * 1.22, HB * 1.5, 0, 0, TAU); ctx.rect(-2 * HA, -2 * HB, 4 * HA, 4 * HB);
+    ctx.fillStyle = wet(C.skin, 0.15); ctx.fill('evenodd');
+    ctx.beginPath(); ctx.ellipse(0.50 * HA, 0, HA * 1.22, HB * 1.5, 0, Math.PI * 0.62, Math.PI * 1.38); ctx.lineWidth = LW * k; ctx.strokeStyle = C.capLine; ctx.stroke();
+    for (const sgn of [-1, 1]) {      // cap marks on the left and right of the cap, tops toward the crown
+      ctx.save(); ctx.transform(0, sgn * 0.36 * HA, -0.62 * HA, 0, -0.16 * HA, sgn * 0.60 * HB); capMark(ctx); ctx.restore();
+    }
+    ctx.beginPath(); ctx.moveTo(0.30 * HA, -HB); ctx.quadraticCurveTo(0.08 * HA, 0, 0.30 * HA, HB);
+    ctx.lineWidth = 0.085 * k; ctx.strokeStyle = C.goggle; ctx.stroke();
+    ctx.restore();
+    for (const sgn of [-1, 1]) { ctx.beginPath(); ctx.ellipse(0.36 * HA, sgn * 0.93 * HB, 0.16 * HA, 0.10 * HB, 0, 0, TAU); ctx.fillStyle = C.goggle; ctx.fill(); }
+    ctx.restore();
+    obs.push([hq[0], hq[1], HA]);
+    // bow wave in front of the cap
+    { const c = Math.cos(R.head.th), s = Math.sin(R.head.th), bx = hq[0] + c * 0.80 * k, by = hq[1] - s * 0.80 * k;
+      ctx.beginPath(); ctx.ellipse(bx - c * 0.42 * k, by + s * 0.42 * k, 0.50 * k, 0.56 * k, -R.head.th, -0.95, 0.95);
+      ctx.lineWidth = 0.05 * k; ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.stroke(); }
+    for (const a of arms) for (const p of a.parts) if (!p.deep) armPart(p);
+    return { k, pr, hq };
+  }
+
+  // ------------------------------------------------------------------
+  // One frame
+  // ------------------------------------------------------------------
+  function render(tLoop) {
+    if (!ctx || !W) return;
+    const { i: si, S, t } = locate(tLoop);
+    const st = stateAt(S, t), cfg = S.cfg, R = rig(st, cfg), obs = [];
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.setLineDash([]);
+    const VV = VIEW === 'back' ? drawBack(R, S, st, obs) : drawTop(R, S, st, obs);
+    const k = VV.k, toS = (x, y) => [x, y], P2 = (p) => { const q = VV.pr(p); return [q[0], q[1]]; };
+
+    // ---------------- labels (screen space) ----------------
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const fs = clamp(W / 32, 11, 16);
+    const A = S.kind === 'bad' ? '#b45309' : '#166534';
+    const gap = Math.max(7, fs * 0.6);
+    const vis = (t0, t1) => ramp(t, t0, t0 + 0.3) * (1 - ramp(t, t1 - 0.3, t1));
+    const measure = (text) => {
+      ctx.font = '600 ' + fs + 'px ' + FONT;
+      const lines = text.split('\n'), lh = fs * 1.3, phh = fs * 0.55;
+      const tw = Math.max.apply(null, lines.map((l) => ctx.measureText(l).width));
+      return { lines, lh, phh, w: tw + fs * 1.6, h: lines.length * lh + phh * 2 };
+    };
+    // a label whose top-left corner wants to be at (x, y); it is always kept inside the stage
+    const placed = [];
+    const box = (m, x, y, al) => {
+      x = clamp(x, 6, Math.max(6, W - m.w - 6)); y = clamp(y, 6, Math.max(6, H - m.h - 6));
+      placed.push({ x, y, w: m.w, h: m.h, al });
+      y += (1 - al) * 6;
+      ctx.font = '600 ' + fs + 'px ' + FONT;
+      ctx.globalAlpha = al;
+      ctx.beginPath(); rr(ctx, x, y, m.w, m.h, fs * 0.6);
+      ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,43,84,0.18)'; ctx.stroke();
+      ctx.fillStyle = '#002B54'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+      m.lines.forEach((l, n) => ctx.fillText(l, x + m.w / 2, y + m.phh + m.lh * (n + 0.5)));
+      ctx.globalAlpha = 1;
+      return { x, y, w: m.w, h: m.h };
+    };
+    // line from the nearest edge of a label to a point on the swimmer (screen px)
+    const leader = (bx, p, al) => {
+      const qx = clamp(p[0], bx.x + 10, bx.x + bx.w - 10), qy = clamp(p[1], bx.y, bx.y + bx.h);
+      const ex = p[0] < bx.x ? bx.x : p[0] > bx.x + bx.w ? bx.x + bx.w : qx;
+      ctx.globalAlpha = al;
+      ctx.beginPath(); ctx.moveTo(ex, qy); ctx.lineTo(p[0], p[1]);
+      ctx.lineWidth = 1.6; ctx.strokeStyle = A; ctx.stroke();
+      // a slow ring that draws the eye to the spot being pointed at
+      const u = frac(t / 1.5);
+      ctx.globalAlpha = al * 0.6 * (1 - u);
+      ctx.beginPath(); ctx.arc(p[0], p[1], 4 + 10 * u, 0, TAU); ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.globalAlpha = al;
+      ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.lineWidth = 2; ctx.stroke();
+      ctx.globalAlpha = 1;
+    };
+    const dashed = (a, b, col, al, wpx) => {
+      const p = toS(a[0], a[1]), q = toS(b[0], b[1]);
+      ctx.globalAlpha = al; ctx.setLineDash([7, 6]); ctx.lineWidth = wpx || 2; ctx.strokeStyle = col; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+    };
+    const arrow = (a, b, al, bend) => {
+      const p = toS(a[0], a[1]), q = toS(b[0], b[1]);
+      const mx = (p[0] + q[0]) / 2 + (bend || 0) * (q[1] - p[1]), my = (p[1] + q[1]) / 2 - (bend || 0) * (q[0] - p[0]);
+      ctx.globalAlpha = al; ctx.lineWidth = 2.6; ctx.strokeStyle = A; ctx.fillStyle = A; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(mx, my, q[0], q[1]); ctx.stroke();
+      const an = Math.atan2(q[1] - my, q[0] - mx), hs = 8;
+      ctx.beginPath(); ctx.moveTo(q[0] + hs * 0.5 * Math.cos(an), q[1] + hs * 0.5 * Math.sin(an));
+      ctx.lineTo(q[0] - hs * Math.cos(an - 0.5), q[1] - hs * Math.sin(an - 0.5));
+      ctx.lineTo(q[0] - hs * Math.cos(an + 0.5), q[1] - hs * Math.sin(an + 0.5)); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+    };
+    // lowest screen point of some body parts between two screen x positions
+    const lowestIn = (parts, x0, x1) => {
+      let m = -1e9;
+      for (const [pts, rad] of parts) for (let n = 0; n < pts.length - 1; n++) for (let u = 0; u <= 1.001; u += 0.125) {
+        const q = toS(lerp(pts[n][0], pts[n + 1][0], u), lerp(pts[n][1], pts[n + 1][1], u)), r = lerp(rad[n], rad[n + 1], u) * k;
+        if (q[0] + r >= x0 && q[0] - r <= x1) m = Math.max(m, q[1] + r);
+      }
+      return m;
+    };
+    const highIn = (x0, x1) => { let m = 1e9; for (const o of obs) if (o[0] + o[2] >= x0 && o[0] - o[2] <= x1) m = Math.min(m, o[1] - o[2]); return m; };
+    const lowIn = (x0, x1) => { let m = -1e9; for (const o of obs) if (o[0] + o[2] >= x0 && o[0] - o[2] <= x1) m = Math.max(m, o[1] + o[2]); return m; };
+    // A label above or below the swimmer, pointing at a spot on screen. It starts beside the spot and
+    // slides sideways until it clears the body, the stage edge and the labels already placed.
+    const lab = (key, p, side, al, o) => {
+      if (al <= 0) return;
+      o = o || {};
+      const m = measure(strings[key] || '');
+      const chipEdge = fs * 2.7 + 6;
+      const fits = (x, y) => y >= 6 && y + m.h <= H - 6 && !(x < chipEdge && y < chipEdge) && !placed.some((b) => x < b.x + b.w + 6 && x + m.w + 6 > b.x && y < b.y + b.h + 6 && y + m.h + 6 > b.y);
+      const yAt = (x) => (side === 'above' ? Math.min(highIn(x - 4, x + m.w + 4), p[1]) - gap * (o.gap || 1.4) - m.h : Math.max(lowIn(x - 4, x + m.w + 4), p[1]) + gap * (o.gap || 1.4));
+      const x0 = clamp(p[0] - m.w * (0.5 - (o.dx || 0)), 6, Math.max(6, W - m.w - 6));
+      let bx = x0, by = yAt(x0), found = fits(bx, by);
+      for (let n = 1; n <= 60 && !found; n++) for (const d of (o.slide ? [o.slide] : [1, -1])) {
+        const x = x0 + d * n * 8;
+        if (x < 6 || x > W - m.w - 6) continue;
+        const y = yAt(x);
+        if (fits(x, y)) { bx = x; by = y; found = true; break; }
+      }
+      leader(box(m, bx, by, al), p, al);
+    };
+    const fixed = (key, fx, fy, p, al) => { if (al > 0) { const m = measure(strings[key] || ''); leader(box(m, fx * W - m.w / 2, fy * H - m.h / 2, al), p, al); } };
+    const curve = (pts, col, al, wpx, dash) => {
+      ctx.globalAlpha = al; ctx.setLineDash(dash || []); ctx.lineWidth = wpx; ctx.strokeStyle = col; ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+      ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+    };
+    const a1 = vis(S.tHold0 + 0.15, S.tHold1 + 0.1), a2 = vis(S.tHold0 + 1.0, S.tHold1 + 0.1);
+    const aS = S.sc.slow ? pulse(st.ph, S.sc.slow[0] + 0.02, S.sc.slow[0] + 0.10, S.sc.slow[1] - 0.06, S.sc.slow[1] + 0.02) : 0;
+
+    const sl = S.sc.slow, mid = sl ? (sl[0] + sl[1]) / 2 : 0;
+    const aS1 = sl ? pulse(st.ph, sl[0] + 0.01, sl[0] + 0.05, mid - 0.03, mid + 0.01) : 0, aS2 = sl ? pulse(st.ph, mid + 0.01, mid + 0.05, sl[1] - 0.03, sl[1] + 0.03) : 0;
+    const aSq = sl ? pulse(st.ph, sl[0] + 0.005, sl[0] + 0.03, sl[1] - 0.06, sl[1] + 0.02) : 0;
+    const line = (a, b, col, al) => curve([P2(a), P2(b)], col, al, 2.5, [7, 5]);
+    const GREEN = '#166534', ORANGE = '#b45309';
+
+    if (TOPIC_NAME === 'breast-kick') {
+      const kL = R.legL.pts[1], kR = R.legR.pts[1], aL = R.legL.pts[2];
+      const lanes = (col, al) => { if (al > 0) for (const sgn of [1, -1]) line([-2.2, 0, sgn * 0.78], [-6.4, 0, sgn * 0.78], col, al * 0.95); };
+      if (S.kind === 'bad') {
+        lanes('#ffffff', a1);
+        if (a1 > 0) for (const sgn of [1, -1]) { const kn = sgn > 0 ? kL : kR, q = P2(kn), q0 = P2([kn[0], 0, sgn * 0.78]); arrow([q0[0], q0[1] - sgn * 0.06 * k], [q[0], q[1] + sgn * 0.26 * k], a1, 0); }
+        lab('b1', [P2(kL)[0], P2(kL)[1] - 0.30 * k], 'above', a1, { dx: 0.1 });
+        lab('b2', [P2(kR)[0], P2(kR)[1] + 0.30 * k], 'below', a2, { dx: 0.1 });
+      } else {
+        lanes(GREEN, Math.max(a1, aSq));
+        lab('g1', [P2(kL)[0], P2(kL)[1] - 0.30 * k], 'above', a1, { dx: 0.2 });
+        lab('g2', [P2(R.legR.pts[2])[0], P2(R.legR.pts[2])[1] + 0.22 * k], 'below', a2, { dx: 0.1 });
+        fixed('g3', 0.30, 0.15, P2([aL[0], 0, aL[2] + 0.15]), aSq);
+      }
+    } else if (TOPIC_NAME === 'breast-pull') {
+      const hL = R.armL.h, hR = R.armR.h, sx = 0.05;
+      const across = (col, al) => { if (al > 0) line([sx, 0, -3.6], [sx, 0, 3.6], col, al * 0.95); };
+      if (S.kind === 'bad') {
+        across('#ffffff', a1);
+        lab('b1', [P2(hL)[0], P2(hL)[1] - 0.20 * k], 'above', a1, { dx: 0 });
+        if (a2 > 0) arrow([P2(hR)[0] + 0.3 * k, P2(hR)[1] + 0.45 * k], [P2(hR)[0] + 2.4 * k, P2(hR)[1] + 0.45 * k], a2, -0.12);
+        lab('b2', [P2(hR)[0] + 1.3 * k, P2(hR)[1] + 0.60 * k], 'below', a2, { dx: 0 });
+      } else {
+        across(GREEN, Math.max(a1, aSq));
+        lab('g1', [P2(hL)[0], P2(hL)[1] - 0.20 * k], 'above', a1, { dx: 0.15 });
+        fixed('g2', 0.72, 0.84, P2([hR[0], 0, hR[2] - 0.1]), aS1);
+        fixed('g3', 0.72, 0.84, P2([hR[0] - 0.2, 0, hR[2] - 0.12]), aS2);
+      }
+    } else {
+      const fL = VV.feet[0].q, fR = VV.feet[1].q;
+      if (S.kind === 'bad') {
+        lab('b1', [fR[3][0], Math.max(fR[2][1], fR[3][1]) + 0.16 * fR[2][2]], 'below', a1, { dx: 0.15 });
+        lab('b2', [(fL[1][0] + fR[1][0]) / 2, Math.min(fL[2][1], fR[2][1]) - 0.5 * k], 'above', a2, { dx: 0 });
+      } else {
+        lab('g1', [fR[3][0] - 0.1 * k, Math.min(fR[2][1], fR[3][1]) - 0.14 * k], 'above', a1, { dx: 0.1 });
+        lab('g2', [fL[3][0], Math.max(fL[2][1], fL[3][1]) + 0.16 * fL[2][2]], 'below', a2, { dx: -0.1 });
+        fixed('g3', 0.78, 0.80, [fR[3][0] + 0.05 * k, fR[3][1] + 0.05 * k], aSq);
+      }
+    }
+
+    // part chip
+    {
+      const al = ramp(t, 0.05, 0.4) * (1 - ramp(t, S.dur - 0.35, S.dur - 0.05));
+      const txt = (si === 0 ? strings.ch1 : strings.ch2) || '';
+      ctx.font = '700 ' + fs + 'px ' + FONT;
+      const tw = ctx.measureText(txt).width, hh = fs * 2.0, full = tw + fs * 2.9, x = fs * 0.7, y = fs * 0.7;
+      // the words give way (down to just the icon) on a narrow stage or where a label needs the space
+      let room = W < 440 ? 0 : 1;
+      for (const b of placed) if (b.x < x + full + 8 && b.y < y + hh + 6) room = Math.min(room, 1 - b.al);
+      const ww = lerp(hh, full, room);
+      ctx.globalAlpha = al;
+      ctx.beginPath(); rr(ctx, x, y, ww, hh, hh / 2); ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,43,84,0.18)'; ctx.stroke();
+      const cxi = x + hh / 2, cyi = y + hh / 2, ri = hh * 0.30;
+      ctx.beginPath(); ctx.arc(cxi, cyi, ri, 0, TAU); ctx.fillStyle = A; ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.6, fs * 0.14); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      if (si === 0) { ctx.moveTo(cxi, cyi - ri * 0.5); ctx.lineTo(cxi, cyi + ri * 0.08); ctx.moveTo(cxi, cyi + ri * 0.5); ctx.lineTo(cxi, cyi + ri * 0.52); }
+      else { ctx.moveTo(cxi - ri * 0.45, cyi + ri * 0.02); ctx.lineTo(cxi - ri * 0.1, cyi + ri * 0.38); ctx.lineTo(cxi + ri * 0.48, cyi - ri * 0.34); }
+      ctx.stroke();
+      if (room > 0.02) {
+        ctx.save(); ctx.beginPath(); ctx.rect(x, y, ww - fs * 0.5, hh); ctx.clip();
+        ctx.globalAlpha = al * room; ctx.fillStyle = '#002B54'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(txt, x + hh * 0.92, cyi + 0.5);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // soft fade between the two parts
+    const fd = Math.max(1 - ramp(t, 0, FADE), ramp(t, S.dur - FADE, S.dur));
+    if (fd > 0) { ctx.fillStyle = 'rgba(232,243,250,' + fd.toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+  }
+
+  function rr(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+  }
+
+  function captionKey(tLoop) {
+    const { S, t } = locate(tLoop);
+    const n = t < S.tm.cue ? 1 : t < S.tHold1 + 0.2 ? 2 : 3;
+    return (S.kind === 'bad' ? 'capB' : 'capG') + n;
+  }
+
+  window.SwimAnim = {
+    TOTAL, starts, scenes, topic: TOPIC_NAME,
+    attach(canvas) { cv = canvas; ctx = cv.getContext('2d'); FONT = getComputedStyle(document.body).fontFamily || 'sans-serif'; this.resize(); },
+    resize() {
+      if (!cv) return;
+      const r = cv.getBoundingClientRect();
+      W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
+      dpr = Math.min(3, window.devicePixelRatio || 1);
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    },
+    setStrings(s) { strings = s || {}; },
+    render, locate, captionKey,
+    debug: { rig: (st, S) => rig(st, S.cfg), stateAt },
+  };
+  window.SwimAnim = {
+    TOTAL, starts, scenes, topic: TOPIC_NAME,
+    attach(canvas) { cv = canvas; ctx = cv.getContext('2d'); FONT = getComputedStyle(document.body).fontFamily || 'sans-serif'; this.resize(); },
+    resize() {
+      if (!cv) return;
+      const r = cv.getBoundingClientRect();
+      W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
+      dpr = Math.min(3, window.devicePixelRatio || 1);
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    },
+    setStrings(s) { strings = s || {}; },
+    render, locate, captionKey,
+    debug: { rig: (st, S) => rig(st, S.cfg), stateAt },
+  };
+})();
+
+  },
 };
 </script>
 <script>
@@ -4320,9 +5963,11 @@ const SWIM_ENGINES = {
     { id: 'arms', eng: 'side', stroke: 'free' }, { id: 'roll', eng: 'space', stroke: 'free' }, { id: 'snake', eng: 'space', stroke: 'free' },
     { id: 'back-hips', eng: 'back', stroke: 'back' }, { id: 'back-head', eng: 'back', stroke: 'back' }, { id: 'back-kick', eng: 'back', stroke: 'back' }, { id: 'back-arms', eng: 'back', stroke: 'back' },
     { id: 'back-entry', eng: 'back3d', stroke: 'back' }, { id: 'back-roll', eng: 'back3d', stroke: 'back' },
+    { id: 'breast-timing', eng: 'breast', stroke: 'breast' }, { id: 'breast-kick', eng: 'breast3d', stroke: 'breast' }, { id: 'breast-feet', eng: 'breast3d', stroke: 'breast' },
+    { id: 'breast-pull', eng: 'breast3d', stroke: 'breast' }, { id: 'breast-head', eng: 'breast', stroke: 'breast' }, { id: 'breast-glide', eng: 'breast', stroke: 'breast' },
   ];
   const U = {"en": {"home": "Swim skills", "free": "Freestyle", "back": "Backstroke", "breast": "Breaststroke", "soon": "Coming soon", "habit": "Habit", "fix": "Fix", "more": "More", "next": "Next", "play": "Play", "pause": "Pause", "language": "Language", "all": "All skills"}, "ko": {"home": "수영 기술", "free": "자유형", "back": "배영", "breast": "평영", "soon": "준비 중이에요", "habit": "잘못된 자세", "fix": "올바른 자세", "more": "더 보기", "next": "다음", "play": "재생", "pause": "일시정지", "language": "언어", "all": "전체 보기"}};          // interface words
-  const S = {"breath": {"en": {"m1": "Head lifts up\nto breathe", "m2": "Hips and legs sink", "f0": "Blow bubbles\nunderwater", "f1": "Turn your head\nwith your body", "f2": "One goggle stays\nin the water", "f3": "Body stays flat", "aria": "Animation of a swimmer seen from the side. First the swimmer lifts the head to breathe, and the hips and legs sink. Then the swimmer turns the head to the side with the body, keeping one goggle in the water, and the body stays flat.", "title": "Breathe to the side", "c1": "Blow bubbles in the water", "c2": "Turn your head with your body", "c3": "Keep one goggle in", "drill": "One-arm kickboard, breathe to the side"}, "ko": {"m1": "숨 쉴 때\n머리를 들어요", "m2": "엉덩이와 다리가\n가라앉아요", "f0": "물속에서\n숨을 내쉬어요", "f1": "몸과 함께\n고개를 돌려요", "f2": "물안경 한쪽은\n물속에", "f3": "몸이 수평이에요", "aria": "옆에서 본 수영하는 사람의 애니메이션. 먼저 숨을 쉬려고 머리를 들어서 엉덩이와 다리가 가라앉습니다. 그다음 몸과 함께 고개를 옆으로 돌려 물안경 한쪽을 물속에 둔 채 숨을 쉬고, 몸은 수평을 유지합니다.", "title": "옆으로 숨쉬기", "c1": "물속에서 숨 내쉬기", "c2": "몸과 함께 고개 돌리기", "c3": "물안경 한쪽은 물속에", "drill": "한 팔 킥보드로 옆으로 숨쉬기"}}, "head": {"en": {"b1": "Eyes look\nforward", "b2": "Hips and legs drop", "g1": "Look at the\npool floor", "g2": "Water at the top\nof your head", "g3": "Hips and heels\nstay up", "aria": "Animation of a swimmer seen from the side. First the swimmer looks forward, the head lifts, and the hips and legs drop. Then the swimmer looks down at the pool floor and the body floats flat.", "title": "Eyes down", "c1": "Look at the pool floor", "c2": "Long neck", "c3": "Water at the top of your head", "drill": "Push off and glide, eyes down"}, "ko": {"b1": "앞을\n보고 있어요", "b2": "엉덩이와 다리가\n가라앉아요", "g1": "수영장 바닥을\n봐요", "g2": "물이 머리\n꼭대기에 닿아요", "g3": "엉덩이와 발뒤꿈치가\n떠 있어요", "aria": "옆에서 본 수영하는 사람의 애니메이션. 먼저 앞을 봐서 머리가 들리고 엉덩이와 다리가 가라앉습니다. 그다음 수영장 바닥을 내려다보고 몸이 수평으로 뜹니다.", "title": "시선은 바닥으로", "c1": "수영장 바닥 보기", "c2": "목은 길게", "c3": "물이 머리 꼭대기에", "drill": "벽 차고 미끄러지며 바닥 보기"}}, "kick": {"en": {"b1": "Knees bend\ntoo much", "b2": "Feet come out\nof the water", "g1": "Kick from\nthe hips", "g2": "Long legs,\npointed toes", "g3": "Small, fast kicks", "aria": "Animation of a swimmer with a kickboard seen from the side. First the knees bend a lot like riding a bike, the feet come out of the water, and the swimmer barely moves. Then the swimmer kicks from the hips with long legs and pointed toes and moves well.", "title": "Kick from the hips", "c1": "Long legs", "c2": "Pointed toes, loose ankles", "c3": "Small, fast kicks", "drill": "Kickboard kick, make the water bubble"}, "ko": {"b1": "무릎을 너무\n많이 굽혀요", "b2": "발이 물 밖으로\n나와요", "g1": "엉덩이부터\n차요", "g2": "다리는 길게,\n발끝은 쭉", "g3": "작고 빠르게 차요", "aria": "옆에서 본 킥보드를 잡은 수영하는 사람의 애니메이션. 먼저 자전거를 타듯이 무릎을 많이 굽히고 발이 물 밖으로 나오며 거의 나아가지 않습니다. 그다음 다리를 길게 펴고 엉덩이부터 차서 잘 나아갑니다.", "title": "엉덩이부터 차기", "c1": "다리는 길게", "c2": "발끝은 쭉, 발목은 부드럽게", "c3": "작고 빠르게", "drill": "킥보드 발차기, 물이 보글보글"}}, "arms": {"en": {"b1": "Both arms wait\nby the hips", "b2": "Nothing in front\nto hold you up", "g1": "One arm always\nreaches in front", "g2": "Now there is\ntime to breathe", "g3": "Hands swap\nat the front", "aria": "Animation of a swimmer seen from the side. First both arms rest by the hips between strokes, nothing is in front, and the head lifts to breathe. Then one arm always reaches in front while the other pulls, and the swimmer breathes to the side.", "title": "One arm in front", "c1": "One arm stays in front", "c2": "Wait for the other hand", "c3": "Breathe while you reach", "drill": "Catch-up with a kickboard"}, "ko": {"b1": "두 팔이 엉덩이\n옆에서 쉬어요", "b2": "앞에서 받쳐 주는\n팔이 없어요", "g1": "한 팔은 항상\n앞으로 뻗어요", "g2": "이제 숨 쉴\n시간이 있어요", "g3": "손은 앞에서\n바꿔요", "aria": "옆에서 본 수영하는 사람의 애니메이션. 먼저 팔을 젓는 사이에 두 팔이 엉덩이 옆에서 쉬고, 앞에 뻗은 팔이 없어서 숨을 쉬려고 머리를 듭니다. 그다음 한 팔이 당기는 동안 다른 팔은 항상 앞으로 뻗고, 옆으로 숨을 쉽니다.", "title": "한 팔은 항상 앞에", "c1": "한 팔은 앞에 두기", "c2": "다른 손이 올 때까지 기다리기", "c3": "뻗은 채로 숨쉬기", "drill": "킥보드 캐치업"}}, "roll": {"en": {"b1": "Shoulders\nstay flat", "b2": "Arms swing\nout wide", "g1": "One shoulder up,\none shoulder down", "g2": "Head stays still", "g3": "Roll to one side,\nthen the other", "aria": "Animation of a swimmer seen from the front, coming toward the viewer. First the shoulders stay flat and the arms swing out wide. Then the body rolls from side to side with every stroke: one shoulder comes up while the other goes down, and the head stays still.", "title": "Roll side to side", "c1": "Roll with every stroke", "c2": "One shoulder up, one down", "c3": "Head stays still", "drill": "Side kick: 6 kicks, 1 stroke, switch"}, "ko": {"b1": "어깨가\n평평해요", "b2": "팔을 옆으로\n크게 돌려요", "g1": "한쪽 어깨는 위로,\n한쪽 어깨는 아래로", "g2": "머리는 그대로", "g3": "한쪽으로 돌고,\n다시 반대쪽으로", "aria": "앞에서 본, 이쪽으로 다가오는 수영하는 사람의 애니메이션. 먼저 어깨가 평평하고 팔을 옆으로 크게 돌립니다. 그다음 팔을 저을 때마다 몸이 좌우로 돌아갑니다. 한쪽 어깨가 올라오면 다른 쪽 어깨는 내려가고 머리는 움직이지 않습니다.", "title": "좌우로 몸 돌리기", "c1": "저을 때마다 몸 돌리기", "c2": "한쪽 어깨는 위, 한쪽은 아래", "c3": "머리는 그대로", "drill": "옆으로 발차기 6번, 팔 한 번, 반대쪽"}}, "snake": {"en": {"b1": "Hand crosses\nthe middle", "b2": "Hips and legs\nswing sideways", "g1": "Each hand reaches in\nfront of its own shoulder", "g2": "Tight tummy,\nstraight body", "g3": "Straight like\na pencil", "aria": "Animation of a swimmer seen from above, over the black line on the pool floor. First the head looks left and right, the hands cross over the middle and the body bends left and right like a snake. Then each hand reaches in front of its own shoulder and the body stays straight over the line.", "title": "Swim straight", "c1": "Tight tummy", "c2": "Hands on train tracks", "c3": "Nose over the black line", "drill": "Pencil glide, then 6 strokes"}, "ko": {"b1": "손이 가운데를\n넘어가요", "b2": "엉덩이와 다리가\n옆으로 흔들려요", "g1": "손은 자기 어깨\n앞으로 뻗어요", "g2": "배에 힘을 주고\n몸은 곧게", "g3": "연필처럼\n곧게", "aria": "위에서 내려다본, 수영장 바닥의 검은 선 위를 수영하는 사람의 애니메이션. 먼저 고개를 좌우로 돌리고 손이 가운데를 넘어가며 몸이 뱀처럼 좌우로 휩니다. 그다음 손을 자기 어깨 앞으로 뻗고 몸이 선 위에서 곧게 나아갑니다.", "title": "똑바로 수영하기", "c1": "배에 힘 주기", "c2": "손은 기찻길 두 줄처럼", "c3": "코는 검은 선 위에", "drill": "연필처럼 미끄러진 뒤 6번 젓기"}}, "back-hips": {"en": {"b1": "Hips sink, like\nsitting in a chair", "b2": "Legs drag deep", "g1": "Tummy up\nat the surface", "g2": "Lean back,\nears in the water", "g3": "Toes splash\nat the top", "aria": "Animation of a swimmer on their back seen from the side. First the swimmer sits in the water: the hips sink and the legs hang deep. Then the swimmer lies back flat with the tummy at the surface and the toes splashing at the top.", "title": "Hips up", "c1": "Push your tummy up", "c2": "Lean back, ears in the water", "c3": "Kick near the top", "drill": "Back kick, hugging a kickboard on your tummy"}, "ko": {"b1": "의자에 앉은 듯\n엉덩이가 가라앉아요", "b2": "다리가 아래로\n처져요", "g1": "배를 수면까지\n올려요", "g2": "뒤로 기대고\n귀는 물속에", "g3": "발끝이 수면에서\n찰랑찰랑", "aria": "옆에서 본, 등을 대고 누워 수영하는 사람의 애니메이션. 먼저 물속에 앉은 것처럼 엉덩이가 가라앉고 다리가 깊이 처집니다. 그다음 배가 수면에 오도록 뒤로 누워 몸이 평평해지고 발끝이 수면에서 물을 찹니다.", "title": "엉덩이 띄우기", "c1": "배를 위로 밀어 올리기", "c2": "뒤로 기대고 귀는 물속에", "c3": "수면 가까이에서 차기", "drill": "킥보드를 배에 안고 배영 발차기"}}, "back-head": {"en": {"b1": "Chin tucked,\nlooking at the toes", "b2": "So the hips drop", "g1": "Head back,\nears in the water", "g2": "Eyes on the ceiling", "g3": "Head stays still\nwhile the arms turn", "aria": "Animation of a swimmer on their back seen from the side. First the chin is tucked and the swimmer looks at their toes, so the hips drop. Then the head rests back with the ears in the water and the eyes on the ceiling, and it stays still while the arms turn.", "title": "Head back", "c1": "Rest your head back", "c2": "Ears in the water", "c3": "Eyes on the ceiling", "drill": "Back kick with a pool toy balanced on your forehead"}, "ko": {"b1": "턱을 당기고\n발끝을 봐요", "b2": "그래서 엉덩이가\n가라앉아요", "g1": "머리를 뒤로,\n귀는 물속에", "g2": "눈은 천장을 봐요", "g3": "팔을 돌려도\n머리는 그대로", "aria": "옆에서 본, 등을 대고 누워 수영하는 사람의 애니메이션. 먼저 턱을 당기고 발끝을 봐서 엉덩이가 가라앉습니다. 그다음 머리를 뒤로 기대어 귀는 물속에 두고 눈은 천장을 보며, 팔을 돌려도 머리는 움직이지 않습니다.", "title": "머리는 뒤로", "c1": "머리를 물에 기대기", "c2": "귀는 물속에", "c3": "눈은 천장 보기", "drill": "이마에 물놀이 장난감을 올리고 배영 발차기"}}, "back-kick": {"en": {"b1": "Knees pop out\nof the water", "b2": "Feet pedal\nlike a bicycle", "g1": "Kick from the hips", "g2": "Knees stay under", "g3": "Toes make\nthe water boil", "aria": "Animation of a swimmer on their back seen from the side, close on the legs. First the legs pedal like a bicycle and the knees pop out of the water. Then the legs kick from the hips, the knees stay under and the toes make the water boil.", "title": "Knees stay under", "c1": "Kick from the hips", "c2": "Knees stay under the water", "c3": "Toes make the water boil", "drill": "Back kick, holding a kickboard over your knees"}, "ko": {"b1": "무릎이 물 밖으로\n나와요", "b2": "자전거 타듯\n발을 굴려요", "g1": "엉덩이부터 차요", "g2": "무릎은 물속에", "g3": "발끝으로 물이\n보글보글", "aria": "옆에서 본, 등을 대고 누워 수영하는 사람의 다리를 가까이 본 애니메이션. 먼저 자전거를 타듯 발을 굴려 무릎이 물 밖으로 나옵니다. 그다음 엉덩이부터 차서 무릎은 물속에 있고 발끝이 수면에서 물을 보글보글 일으킵니다.", "title": "무릎은 물속에", "c1": "엉덩이부터 차기", "c2": "무릎은 물속에 두기", "c3": "발끝으로 물 보글보글", "drill": "킥보드를 무릎 위에 들고 배영 발차기"}}, "back-arms": {"en": {"b1": "Both arms stop\nat the sides", "b2": "No arm is pulling,\nso you slow down", "g1": "One arm goes in", "g2": "The other\ncomes out", "g3": "Arms stay opposite", "aria": "Animation of a swimmer on their back seen from the side. First both arms stop at the sides and then move one at a time, so the swimmer slows down. Then the arms stay opposite: one goes into the water as the other comes out.", "title": "One in, one out", "c1": "One arm in, one arm out", "c2": "Never both at your sides", "c3": "Keep the arms turning", "drill": "Stop with one arm up and one down, count to 3, switch"}, "ko": {"b1": "양팔이 옆에서\n멈춰요", "b2": "당기는 팔이 없어\n느려져요", "g1": "한 팔은 들어가고", "g2": "다른 팔은\n나와요", "g3": "양팔은 항상 반대", "aria": "옆에서 본, 등을 대고 누워 수영하는 사람의 애니메이션. 먼저 양팔이 옆에서 멈췄다가 한 팔씩 움직여 속도가 느려집니다. 그다음 양팔이 항상 반대가 되어 한 팔이 물에 들어갈 때 다른 팔이 나옵니다.", "title": "양팔은 반대로", "c1": "한 팔 들어가면 한 팔 나오기", "c2": "양팔을 옆에 같이 두지 않기", "c3": "팔을 계속 돌리기", "drill": "한 팔은 위, 한 팔은 아래에서 셋을 세고 바꾸기"}}, "back-entry": {"en": {"b1": "Head turns\nleft and right", "b2": "So the hips\nand legs wiggle", "g1": "In line with\nthe shoulder", "g2": "Pinky first", "g3": "Head still,\nbody straight", "aria": "Animation of a swimmer on their back seen from above. First the head turns left and right, the hand goes in behind the head, and the hips and legs wiggle from side to side. Then the head stays still, a straight arm goes in in line with the shoulder, little finger first, and the body stays straight.", "title": "Head still", "c1": "Head stays still", "c2": "Hand in line with your shoulder", "c3": "Pinky goes in first", "drill": "One-arm backstroke, eyes on one spot on the ceiling"}, "ko": {"b1": "고개를 좌우로\n돌려요", "b2": "그래서 엉덩이와\n다리가 흔들려요", "g1": "어깨와\n일직선으로", "g2": "새끼손가락부터", "g3": "머리는 그대로,\n몸은 곧게", "aria": "위에서 내려다본, 등을 대고 누워 수영하는 사람의 애니메이션. 먼저 고개를 좌우로 돌리고 손이 머리 뒤로 들어가며 엉덩이와 다리가 좌우로 흔들립니다. 그다음 머리는 움직이지 않고 곧게 편 팔이 어깨와 일직선으로, 새끼손가락부터 들어가고 몸이 곧게 나아갑니다.", "title": "머리는 가만히", "c1": "머리는 움직이지 않기", "c2": "손은 어깨와 일직선으로", "c3": "새끼손가락부터 넣기", "drill": "한 팔 배영, 천장의 한 점만 보기"}}, "back-roll": {"en": {"b1": "Shoulders\nstay flat", "b2": "Arms swing wide\nand slap the water", "g1": "One shoulder up,\none shoulder down", "g2": "Head stays still", "g3": "Roll to one side,\nthen the other", "aria": "Animation of a swimmer on their back seen from the front, coming toward the viewer. First the shoulders stay flat and straight arms swing out wide and slap the water. Then the shoulders roll from side to side with every stroke: one shoulder comes up out of the water as its arm lifts, the other goes down, and the head stays still.", "title": "Roll your shoulders", "c1": "Shoulder first, then the arm", "c2": "One shoulder up, one down", "c3": "Head stays still", "drill": "Back kick, arms at your sides: lift one shoulder out, then the other"}, "ko": {"b1": "어깨가\n평평해요", "b2": "팔을 옆으로 돌려\n물을 철썩 쳐요", "g1": "한쪽 어깨는 위로,\n한쪽 어깨는 아래로", "g2": "머리는 그대로", "g3": "한쪽으로 돌고,\n다시 반대쪽으로", "aria": "앞에서 본, 등을 대고 누워 이쪽으로 다가오는 수영하는 사람의 애니메이션. 먼저 어깨가 평평하고 곧게 편 팔을 옆으로 크게 돌려 물을 칩니다. 그다음 팔을 저을 때마다 어깨가 좌우로 돌아갑니다. 팔을 들 때 그쪽 어깨가 물 밖으로 올라오고 반대쪽 어깨는 내려가며 머리는 움직이지 않습니다.", "title": "어깨 돌리기", "c1": "어깨가 먼저, 그다음 팔", "c2": "한쪽 어깨는 위, 한쪽은 아래", "c3": "머리는 그대로", "drill": "팔을 몸 옆에 붙이고 배영 발차기, 어깨를 한쪽씩 물 밖으로"}}};     // words for each skill
+  const S = {"breath": {"en": {"m1": "Head lifts up\nto breathe", "m2": "Hips and legs sink", "f0": "Blow bubbles\nunderwater", "f1": "Turn your head\nwith your body", "f2": "One goggle stays\nin the water", "f3": "Body stays flat", "aria": "Animation of a swimmer seen from the side. First the swimmer lifts the head to breathe, and the hips and legs sink. Then the swimmer turns the head to the side with the body, keeping one goggle in the water, and the body stays flat.", "title": "Breathe to the side", "c1": "Blow bubbles in the water", "c2": "Turn your head with your body", "c3": "Keep one goggle in", "drill": "One-arm kickboard, breathe to the side"}, "ko": {"m1": "숨 쉴 때\n머리를 들어요", "m2": "엉덩이와 다리가\n가라앉아요", "f0": "물속에서\n숨을 내쉬어요", "f1": "몸과 함께\n고개를 돌려요", "f2": "물안경 한쪽은\n물속에", "f3": "몸이 수평이에요", "aria": "옆에서 본 수영하는 사람의 애니메이션. 먼저 숨을 쉬려고 머리를 들어서 엉덩이와 다리가 가라앉습니다. 그다음 몸과 함께 고개를 옆으로 돌려 물안경 한쪽을 물속에 둔 채 숨을 쉬고, 몸은 수평을 유지합니다.", "title": "옆으로 숨쉬기", "c1": "물속에서 숨 내쉬기", "c2": "몸과 함께 고개 돌리기", "c3": "물안경 한쪽은 물속에", "drill": "한 팔 킥보드로 옆으로 숨쉬기"}}, "head": {"en": {"b1": "Eyes look\nforward", "b2": "Hips and legs drop", "g1": "Look at the\npool floor", "g2": "Water at the top\nof your head", "g3": "Hips and heels\nstay up", "aria": "Animation of a swimmer seen from the side. First the swimmer looks forward, the head lifts, and the hips and legs drop. Then the swimmer looks down at the pool floor and the body floats flat.", "title": "Eyes down", "c1": "Look at the pool floor", "c2": "Long neck", "c3": "Water at the top of your head", "drill": "Push off and glide, eyes down"}, "ko": {"b1": "앞을\n보고 있어요", "b2": "엉덩이와 다리가\n가라앉아요", "g1": "수영장 바닥을\n봐요", "g2": "물이 머리\n꼭대기에 닿아요", "g3": "엉덩이와 발뒤꿈치가\n떠 있어요", "aria": "옆에서 본 수영하는 사람의 애니메이션. 먼저 앞을 봐서 머리가 들리고 엉덩이와 다리가 가라앉습니다. 그다음 수영장 바닥을 내려다보고 몸이 수평으로 뜹니다.", "title": "시선은 바닥으로", "c1": "수영장 바닥 보기", "c2": "목은 길게", "c3": "물이 머리 꼭대기에", "drill": "벽 차고 미끄러지며 바닥 보기"}}, "kick": {"en": {"b1": "Knees bend\ntoo much", "b2": "Feet come out\nof the water", "g1": "Kick from\nthe hips", "g2": "Long legs,\npointed toes", "g3": "Small, fast kicks", "aria": "Animation of a swimmer with a kickboard seen from the side. First the knees bend a lot like riding a bike, the feet come out of the water, and the swimmer barely moves. Then the swimmer kicks from the hips with long legs and pointed toes and moves well.", "title": "Kick from the hips", "c1": "Long legs", "c2": "Pointed toes, loose ankles", "c3": "Small, fast kicks", "drill": "Kickboard kick, make the water bubble"}, "ko": {"b1": "무릎을 너무\n많이 굽혀요", "b2": "발이 물 밖으로\n나와요", "g1": "엉덩이부터\n차요", "g2": "다리는 길게,\n발끝은 쭉", "g3": "작고 빠르게 차요", "aria": "옆에서 본 킥보드를 잡은 수영하는 사람의 애니메이션. 먼저 자전거를 타듯이 무릎을 많이 굽히고 발이 물 밖으로 나오며 거의 나아가지 않습니다. 그다음 다리를 길게 펴고 엉덩이부터 차서 잘 나아갑니다.", "title": "엉덩이부터 차기", "c1": "다리는 길게", "c2": "발끝은 쭉, 발목은 부드럽게", "c3": "작고 빠르게", "drill": "킥보드 발차기, 물이 보글보글"}}, "arms": {"en": {"b1": "Both arms wait\nby the hips", "b2": "Nothing in front\nto hold you up", "g1": "One arm always\nreaches in front", "g2": "Now there is\ntime to breathe", "g3": "Hands swap\nat the front", "aria": "Animation of a swimmer seen from the side. First both arms rest by the hips between strokes, nothing is in front, and the head lifts to breathe. Then one arm always reaches in front while the other pulls, and the swimmer breathes to the side.", "title": "One arm in front", "c1": "One arm stays in front", "c2": "Wait for the other hand", "c3": "Breathe while you reach", "drill": "Catch-up with a kickboard"}, "ko": {"b1": "두 팔이 엉덩이\n옆에서 쉬어요", "b2": "앞에서 받쳐 주는\n팔이 없어요", "g1": "한 팔은 항상\n앞으로 뻗어요", "g2": "이제 숨 쉴\n시간이 있어요", "g3": "손은 앞에서\n바꿔요", "aria": "옆에서 본 수영하는 사람의 애니메이션. 먼저 팔을 젓는 사이에 두 팔이 엉덩이 옆에서 쉬고, 앞에 뻗은 팔이 없어서 숨을 쉬려고 머리를 듭니다. 그다음 한 팔이 당기는 동안 다른 팔은 항상 앞으로 뻗고, 옆으로 숨을 쉽니다.", "title": "한 팔은 항상 앞에", "c1": "한 팔은 앞에 두기", "c2": "다른 손이 올 때까지 기다리기", "c3": "뻗은 채로 숨쉬기", "drill": "킥보드 캐치업"}}, "roll": {"en": {"b1": "Shoulders\nstay flat", "b2": "Arms swing\nout wide", "g1": "One shoulder up,\none shoulder down", "g2": "Head stays still", "g3": "Roll to one side,\nthen the other", "aria": "Animation of a swimmer seen from the front, coming toward the viewer. First the shoulders stay flat and the arms swing out wide. Then the body rolls from side to side with every stroke: one shoulder comes up while the other goes down, and the head stays still.", "title": "Roll side to side", "c1": "Roll with every stroke", "c2": "One shoulder up, one down", "c3": "Head stays still", "drill": "Side kick: 6 kicks, 1 stroke, switch"}, "ko": {"b1": "어깨가\n평평해요", "b2": "팔을 옆으로\n크게 돌려요", "g1": "한쪽 어깨는 위로,\n한쪽 어깨는 아래로", "g2": "머리는 그대로", "g3": "한쪽으로 돌고,\n다시 반대쪽으로", "aria": "앞에서 본, 이쪽으로 다가오는 수영하는 사람의 애니메이션. 먼저 어깨가 평평하고 팔을 옆으로 크게 돌립니다. 그다음 팔을 저을 때마다 몸이 좌우로 돌아갑니다. 한쪽 어깨가 올라오면 다른 쪽 어깨는 내려가고 머리는 움직이지 않습니다.", "title": "좌우로 몸 돌리기", "c1": "저을 때마다 몸 돌리기", "c2": "한쪽 어깨는 위, 한쪽은 아래", "c3": "머리는 그대로", "drill": "옆으로 발차기 6번, 팔 한 번, 반대쪽"}}, "snake": {"en": {"b1": "Hand crosses\nthe middle", "b2": "Hips and legs\nswing sideways", "g1": "Each hand reaches in\nfront of its own shoulder", "g2": "Tight tummy,\nstraight body", "g3": "Straight like\na pencil", "aria": "Animation of a swimmer seen from above, over the black line on the pool floor. First the head looks left and right, the hands cross over the middle and the body bends left and right like a snake. Then each hand reaches in front of its own shoulder and the body stays straight over the line.", "title": "Swim straight", "c1": "Tight tummy", "c2": "Hands on train tracks", "c3": "Nose over the black line", "drill": "Pencil glide, then 6 strokes"}, "ko": {"b1": "손이 가운데를\n넘어가요", "b2": "엉덩이와 다리가\n옆으로 흔들려요", "g1": "손은 자기 어깨\n앞으로 뻗어요", "g2": "배에 힘을 주고\n몸은 곧게", "g3": "연필처럼\n곧게", "aria": "위에서 내려다본, 수영장 바닥의 검은 선 위를 수영하는 사람의 애니메이션. 먼저 고개를 좌우로 돌리고 손이 가운데를 넘어가며 몸이 뱀처럼 좌우로 휩니다. 그다음 손을 자기 어깨 앞으로 뻗고 몸이 선 위에서 곧게 나아갑니다.", "title": "똑바로 수영하기", "c1": "배에 힘 주기", "c2": "손은 기찻길 두 줄처럼", "c3": "코는 검은 선 위에", "drill": "연필처럼 미끄러진 뒤 6번 젓기"}}, "back-hips": {"en": {"b1": "Hips sink, like\nsitting in a chair", "b2": "Legs drag deep", "g1": "Tummy up\nat the surface", "g2": "Lean back,\nears in the water", "g3": "Toes splash\nat the top", "aria": "Animation of a swimmer on their back seen from the side. First the swimmer sits in the water: the hips sink and the legs hang deep. Then the swimmer lies back flat with the tummy at the surface and the toes splashing at the top.", "title": "Hips up", "c1": "Push your tummy up", "c2": "Lean back, ears in the water", "c3": "Kick near the top", "drill": "Back kick, hugging a kickboard on your tummy"}, "ko": {"b1": "의자에 앉은 듯\n엉덩이가 가라앉아요", "b2": "다리가 아래로\n처져요", "g1": "배를 수면까지\n올려요", "g2": "뒤로 기대고\n귀는 물속에", "g3": "발끝이 수면에서\n찰랑찰랑", "aria": "옆에서 본, 등을 대고 누워 수영하는 사람의 애니메이션. 먼저 물속에 앉은 것처럼 엉덩이가 가라앉고 다리가 깊이 처집니다. 그다음 배가 수면에 오도록 뒤로 누워 몸이 평평해지고 발끝이 수면에서 물을 찹니다.", "title": "엉덩이 띄우기", "c1": "배를 위로 밀어 올리기", "c2": "뒤로 기대고 귀는 물속에", "c3": "수면 가까이에서 차기", "drill": "킥보드를 배에 안고 배영 발차기"}}, "back-head": {"en": {"b1": "Chin tucked,\nlooking at the toes", "b2": "So the hips drop", "g1": "Head back,\nears in the water", "g2": "Eyes on the ceiling", "g3": "Head stays still\nwhile the arms turn", "aria": "Animation of a swimmer on their back seen from the side. First the chin is tucked and the swimmer looks at their toes, so the hips drop. Then the head rests back with the ears in the water and the eyes on the ceiling, and it stays still while the arms turn.", "title": "Head back", "c1": "Rest your head back", "c2": "Ears in the water", "c3": "Eyes on the ceiling", "drill": "Back kick with a pool toy balanced on your forehead"}, "ko": {"b1": "턱을 당기고\n발끝을 봐요", "b2": "그래서 엉덩이가\n가라앉아요", "g1": "머리를 뒤로,\n귀는 물속에", "g2": "눈은 천장을 봐요", "g3": "팔을 돌려도\n머리는 그대로", "aria": "옆에서 본, 등을 대고 누워 수영하는 사람의 애니메이션. 먼저 턱을 당기고 발끝을 봐서 엉덩이가 가라앉습니다. 그다음 머리를 뒤로 기대어 귀는 물속에 두고 눈은 천장을 보며, 팔을 돌려도 머리는 움직이지 않습니다.", "title": "머리는 뒤로", "c1": "머리를 물에 기대기", "c2": "귀는 물속에", "c3": "눈은 천장 보기", "drill": "이마에 물놀이 장난감을 올리고 배영 발차기"}}, "back-kick": {"en": {"b1": "Knees pop out\nof the water", "b2": "Feet pedal\nlike a bicycle", "g1": "Kick from the hips", "g2": "Knees stay under", "g3": "Toes make\nthe water boil", "aria": "Animation of a swimmer on their back seen from the side, close on the legs. First the legs pedal like a bicycle and the knees pop out of the water. Then the legs kick from the hips, the knees stay under and the toes make the water boil.", "title": "Knees stay under", "c1": "Kick from the hips", "c2": "Knees stay under the water", "c3": "Toes make the water boil", "drill": "Back kick, holding a kickboard over your knees"}, "ko": {"b1": "무릎이 물 밖으로\n나와요", "b2": "자전거 타듯\n발을 굴려요", "g1": "엉덩이부터 차요", "g2": "무릎은 물속에", "g3": "발끝으로 물이\n보글보글", "aria": "옆에서 본, 등을 대고 누워 수영하는 사람의 다리를 가까이 본 애니메이션. 먼저 자전거를 타듯 발을 굴려 무릎이 물 밖으로 나옵니다. 그다음 엉덩이부터 차서 무릎은 물속에 있고 발끝이 수면에서 물을 보글보글 일으킵니다.", "title": "무릎은 물속에", "c1": "엉덩이부터 차기", "c2": "무릎은 물속에 두기", "c3": "발끝으로 물 보글보글", "drill": "킥보드를 무릎 위에 들고 배영 발차기"}}, "back-arms": {"en": {"b1": "Both arms stop\nat the sides", "b2": "No arm is pulling,\nso you slow down", "g1": "One arm goes in", "g2": "The other\ncomes out", "g3": "Arms stay opposite", "aria": "Animation of a swimmer on their back seen from the side. First both arms stop at the sides and then move one at a time, so the swimmer slows down. Then the arms stay opposite: one goes into the water as the other comes out.", "title": "One in, one out", "c1": "One arm in, one arm out", "c2": "Never both at your sides", "c3": "Keep the arms turning", "drill": "Stop with one arm up and one down, count to 3, switch"}, "ko": {"b1": "양팔이 옆에서\n멈춰요", "b2": "당기는 팔이 없어\n느려져요", "g1": "한 팔은 들어가고", "g2": "다른 팔은\n나와요", "g3": "양팔은 항상 반대", "aria": "옆에서 본, 등을 대고 누워 수영하는 사람의 애니메이션. 먼저 양팔이 옆에서 멈췄다가 한 팔씩 움직여 속도가 느려집니다. 그다음 양팔이 항상 반대가 되어 한 팔이 물에 들어갈 때 다른 팔이 나옵니다.", "title": "양팔은 반대로", "c1": "한 팔 들어가면 한 팔 나오기", "c2": "양팔을 옆에 같이 두지 않기", "c3": "팔을 계속 돌리기", "drill": "한 팔은 위, 한 팔은 아래에서 셋을 세고 바꾸기"}}, "back-entry": {"en": {"b1": "Head turns\nleft and right", "b2": "So the hips\nand legs wiggle", "g1": "In line with\nthe shoulder", "g2": "Pinky first", "g3": "Head still,\nbody straight", "aria": "Animation of a swimmer on their back seen from above. First the head turns left and right, the hand goes in behind the head, and the hips and legs wiggle from side to side. Then the head stays still, a straight arm goes in in line with the shoulder, little finger first, and the body stays straight.", "title": "Head still", "c1": "Head stays still", "c2": "Hand in line with your shoulder", "c3": "Pinky goes in first", "drill": "One-arm backstroke, eyes on one spot on the ceiling"}, "ko": {"b1": "고개를 좌우로\n돌려요", "b2": "그래서 엉덩이와\n다리가 흔들려요", "g1": "어깨와\n일직선으로", "g2": "새끼손가락부터", "g3": "머리는 그대로,\n몸은 곧게", "aria": "위에서 내려다본, 등을 대고 누워 수영하는 사람의 애니메이션. 먼저 고개를 좌우로 돌리고 손이 머리 뒤로 들어가며 엉덩이와 다리가 좌우로 흔들립니다. 그다음 머리는 움직이지 않고 곧게 편 팔이 어깨와 일직선으로, 새끼손가락부터 들어가고 몸이 곧게 나아갑니다.", "title": "머리는 가만히", "c1": "머리는 움직이지 않기", "c2": "손은 어깨와 일직선으로", "c3": "새끼손가락부터 넣기", "drill": "한 팔 배영, 천장의 한 점만 보기"}}, "back-roll": {"en": {"b1": "Shoulders\nstay flat", "b2": "Arms swing wide\nand slap the water", "g1": "One shoulder up,\none shoulder down", "g2": "Head stays still", "g3": "Roll to one side,\nthen the other", "aria": "Animation of a swimmer on their back seen from the front, coming toward the viewer. First the shoulders stay flat and straight arms swing out wide and slap the water. Then the shoulders roll from side to side with every stroke: one shoulder comes up out of the water as its arm lifts, the other goes down, and the head stays still.", "title": "Roll your shoulders", "c1": "Shoulder first, then the arm", "c2": "One shoulder up, one down", "c3": "Head stays still", "drill": "Back kick, arms at your sides: lift one shoulder out, then the other"}, "ko": {"b1": "어깨가\n평평해요", "b2": "팔을 옆으로 돌려\n물을 철썩 쳐요", "g1": "한쪽 어깨는 위로,\n한쪽 어깨는 아래로", "g2": "머리는 그대로", "g3": "한쪽으로 돌고,\n다시 반대쪽으로", "aria": "앞에서 본, 등을 대고 누워 이쪽으로 다가오는 수영하는 사람의 애니메이션. 먼저 어깨가 평평하고 곧게 편 팔을 옆으로 크게 돌려 물을 칩니다. 그다음 팔을 저을 때마다 어깨가 좌우로 돌아갑니다. 팔을 들 때 그쪽 어깨가 물 밖으로 올라오고 반대쪽 어깨는 내려가며 머리는 움직이지 않습니다.", "title": "어깨 돌리기", "c1": "어깨가 먼저, 그다음 팔", "c2": "한쪽 어깨는 위, 한쪽은 아래", "c3": "머리는 그대로", "drill": "팔을 몸 옆에 붙이고 배영 발차기, 어깨를 한쪽씩 물 밖으로"}}, "breast-timing": {"en": {"b1": "Arms pull and legs kick\nat the same time", "b2": "No glide", "g1": "Pull and breathe", "g2": "Legs stay long", "g3": "Then kick and glide:\ncount 1, 2", "k1": "Pull", "k2": "Breathe", "k3": "Kick", "k4": "Glide", "aria": "Animation of a breaststroke swimmer seen from the side. First the arms pull and the legs kick at the same time, then both come back together, so the swimmer stops and starts and never glides. Then the swimmer pulls and breathes with long legs, kicks as the hands shoot forward, and glides stretched out for a count of two.", "title": "Pull, breathe, kick, glide", "c1": "Pull and breathe first", "c2": "Then kick", "c3": "Glide and count 1, 2", "drill": "One stroke, glide, count to 3"}, "ko": {"b1": "팔 당기기와 발차기를\n동시에 해요", "b2": "쭉 뻗는 순간이 없어요", "g1": "당기면서 숨 쉬기", "g2": "다리는 곧게 기다려요", "g3": "그다음 차고 쭉 뻗기:\n하나, 둘 세기", "k1": "당기기", "k2": "숨쉬기", "k3": "차기", "k4": "쭉 뻗기", "aria": "옆에서 본 평영 애니메이션. 먼저 팔 당기기와 발차기를 동시에 하고 팔다리를 함께 되돌려서, 가다 서다를 반복하고 쭉 뻗어 미끄러지는 순간이 없습니다. 그다음 다리를 곧게 둔 채 팔을 당기며 숨을 쉬고, 손을 앞으로 뻗으면서 발을 차고, 몸을 쭉 뻗은 채 둘을 셀 동안 미끄러집니다.", "title": "당기고, 숨 쉬고, 차고, 쭉 뻗기", "c1": "먼저 당기면서 숨 쉬기", "c2": "그다음 발차기", "c3": "쭉 뻗고 하나, 둘 세기", "drill": "한 번 젓고, 쭉 뻗은 채 셋까지 세기"}}, "breast-kick": {"en": {"b1": "Knees pull wide,\nlike a frog", "b2": "Wide knees\nslow you down", "g1": "Knees stay narrow", "g2": "Feet go wider\nthan the knees", "g3": "Feet whip round\nand snap together", "aria": "Animation of a breaststroke kick seen from above. First the knees pull wide out to the sides like a frog. Then the knees stay narrow while the heels come up to the bottom, and the feet whip round and snap together.", "title": "Whip kick", "c1": "Knees stay narrow", "c2": "Feet go wider than your knees", "c3": "Whip round and snap together", "drill": "Kick on your back: knees stay under the water"}, "ko": {"b1": "무릎이 개구리처럼\n넓게 벌어져요", "b2": "무릎이 벌어지면\n속도가 줄어요", "g1": "무릎은 좁게", "g2": "발은 무릎보다\n넓게", "g3": "발로 원을 그리며\n차고 모으기", "aria": "위에서 본 평영 발차기 애니메이션. 먼저 무릎이 개구리처럼 옆으로 넓게 벌어집니다. 그다음 무릎은 좁게 둔 채 발뒤꿈치를 엉덩이 쪽으로 당기고, 발로 원을 그리듯 차서 두 발을 모읍니다.", "title": "무릎은 좁게 차기", "c1": "무릎은 좁게", "c2": "발은 무릎보다 넓게", "c3": "원을 그리며 차고 모으기", "drill": "누워서 평영 발차기: 무릎이 물 밖으로 나오지 않게"}}, "breast-feet": {"en": {"b1": "This foot\nis pointed", "b2": "The two legs\nkick differently", "g1": "Both feet turned out", "g2": "Toes point\nto the sides", "g3": "Push back with\nthe insides of your feet", "aria": "Animation of a breaststroke kick seen from behind. First one foot is turned out but the other is pointed, so the two legs kick differently. Then both feet are flexed and turned out with the toes to the sides, and both push back together with the insides of the feet.", "title": "Feet turned out", "c1": "Flex both ankles", "c2": "Toes point to the sides", "c3": "Push with the insides of your feet", "drill": "Sit on the pool edge: flex, turn out, circle, snap"}, "ko": {"b1": "이쪽 발끝이\n펴져 있어요", "b2": "두 다리가\n다르게 차요", "g1": "두 발 모두 바깥으로", "g2": "발끝은\n옆을 향하게", "g3": "발 안쪽으로\n물을 밀어요", "aria": "뒤에서 본 평영 발차기 애니메이션. 먼저 한쪽 발은 바깥으로 돌렸지만 다른 쪽 발끝은 펴져 있어서 두 다리가 다르게 찹니다. 그다음 두 발 모두 발목을 꺾어 발끝이 옆을 향하게 하고, 발 안쪽으로 함께 물을 밉니다.", "title": "발끝은 바깥으로", "c1": "두 발목을 꺾기", "c2": "발끝은 옆을 향하게", "c3": "발 안쪽으로 물 밀기", "drill": "풀 가장자리에 앉아서: 꺾고, 돌리고, 원 그리고, 모으기"}}, "breast-pull": {"en": {"b1": "Hands pull all the\nway back to the hips", "b2": "A long way back\nto the front", "g1": "Hands stay in front\nof the shoulders", "g2": "Scoop in\nunder the chin", "g3": "Then shoot\nstraight forward", "aria": "Animation of a breaststroke swimmer seen from above. First the hands pull all the way back to the hips and have a long way to come back to the front. Then the hands stay in front of the shoulders, scoop in under the chin and shoot straight forward.", "title": "Small pull", "c1": "Hands stay in front of your shoulders", "c2": "Scoop in under your chin", "c3": "Shoot straight forward", "drill": "Pull with a pull buoy: can you always see your hands?"}, "ko": {"b1": "손을 엉덩이까지\n당겨요", "b2": "앞으로 돌아오는\n길이 멀어요", "g1": "손은 어깨보다\n앞에서만", "g2": "턱 밑으로\n모으기", "g3": "그다음 앞으로\n쭉 뻗기", "aria": "위에서 본 평영 애니메이션. 먼저 손을 엉덩이까지 당겨서 다시 앞으로 돌아오는 길이 멉니다. 그다음 손은 어깨보다 앞에서만 움직이고, 턱 밑으로 모은 뒤 앞으로 쭉 뻗습니다.", "title": "작게 당기기", "c1": "손은 어깨보다 앞에서만", "c2": "턱 밑으로 모으기", "c3": "앞으로 쭉 뻗기", "drill": "풀부이를 끼고 당기기: 손이 항상 보이나요?"}}, "breast-head": {"en": {"b1": "Head stays up\nthe whole time", "b2": "So the hips sink", "g1": "Head lifts with the pull", "g2": "Hips stay up", "g3": "Face back in\nfor the glide", "aria": "Animation of a breaststroke swimmer seen from the side. First the head is held up the whole time, so the hips and legs sink. Then the head lifts to breathe only as the arms pull, and the face goes back in the water for the glide, so the body stays flat.", "title": "Head down", "c1": "Head lifts as you pull", "c2": "Chin stays near the water", "c3": "Face back in for the glide", "drill": "Glide with your face in and blow bubbles"}, "ko": {"b1": "머리를 계속\n들고 있어요", "b2": "그래서 엉덩이가 가라앉아요", "g1": "당길 때 머리 들기", "g2": "엉덩이는 위에", "g3": "쭉 뻗을 때\n얼굴은 다시 물속으로", "aria": "옆에서 본 평영 애니메이션. 먼저 머리를 계속 들고 있어서 엉덩이와 다리가 가라앉습니다. 그다음 팔을 당길 때만 머리를 들어 숨을 쉬고, 쭉 뻗을 때는 얼굴을 다시 물에 넣어 몸이 평평하게 유지됩니다.", "title": "머리는 아래로", "c1": "당길 때 머리 들기", "c2": "턱은 물 가까이", "c3": "쭉 뻗을 때 얼굴은 물속으로", "drill": "얼굴을 넣고 쭉 뻗으며 물속에서 숨 내쉬기"}}, "breast-glide": {"en": {"b1": "The next pull starts\nstraight away", "b2": "No glide", "g1": "Arms straight", "g2": "Head between\nthe arms", "g3": "Hold it:\ncount 1, 2", "k1": "Pull", "k2": "Breathe", "k3": "Kick", "k4": "Glide", "aria": "Animation of a breaststroke swimmer seen from the side. First the next pull starts the moment the hands reach the front, so there is no glide. Then the swimmer finishes each stroke with straight arms and the head between the arms, and holds the glide for a count of two.", "title": "Hold the glide", "c1": "Arms straight", "c2": "Head between your arms", "c3": "Count 1, 2 before the next pull", "drill": "How few strokes can you take in one length?"}, "ko": {"b1": "바로 다음 당기기를\n시작해요", "b2": "쭉 뻗는 순간이 없어요", "g1": "팔은 곧게", "g2": "머리는\n두 팔 사이에", "g3": "그대로:\n하나, 둘 세기", "k1": "당기기", "k2": "숨쉬기", "k3": "차기", "k4": "쭉 뻗기", "aria": "옆에서 본 평영 애니메이션. 먼저 손이 앞에 오자마자 바로 다음 당기기를 시작해서 쭉 뻗어 미끄러지는 순간이 없습니다. 그다음 팔을 곧게 펴고 머리를 두 팔 사이에 둔 채, 둘을 셀 동안 그대로 미끄러집니다.", "title": "쭉 뻗고 기다리기", "c1": "팔은 곧게", "c2": "머리는 두 팔 사이에", "c3": "하나, 둘 세고 다음 당기기", "drill": "한 번 가는 동안 몇 번만 저을 수 있을까요?"}}};     // words for each skill
   const $ = (id) => document.getElementById(id);
   const cv = $('stage'), tap = $('tap'), pp = $('pp'), rope = $('rope'), parts = Array.from(document.querySelectorAll('.part'));
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -4453,7 +6098,7 @@ const SWIM_ENGINES = {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (A) { A.attach(cv); A.render(t); } });
 
   show(asked[0] || (location.hash || '').slice(1));
-  window.__swim = { seek(x) { pause(); t = x; draw(); }, setLang, play, pause, load: show, get t() { return t; }, get id() { return cur ? cur.id : ''; } };
+  window.__swim = { seek(x) { pause(); t = x; draw(); }, setLang, play, pause, load: show, get t() { return t; }, get id() { return cur ? cur.id : ''; }, get anim() { return A; } };
 })();
 </script>
 </body>
