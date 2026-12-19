@@ -25,7 +25,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 html:lang(ko){word-break:keep-all;overflow-wrap:anywhere}
 /* Korean: the chunky face for names and titles, a plainer one where there is more to read */
 html:lang(ko) body{font-family:"Baloo 2","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
-html:lang(ko) :is(h1,.where,.tab,.part,.card span,.more h2,.soon){font-family:var(--font)}
+html:lang(ko) :is(h1,.where,.tab,.part,.card span,.more h2,.soon,.sh-row h2,.nextv b){font-family:var(--font)}
 [hidden]{display:none!important}
 .col{max-width:760px;margin:0 auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -121,8 +121,101 @@ html:lang(ko) h1{font-weight:400;letter-spacing:0;line-height:1.12}
 .strip::-webkit-scrollbar{display:none}
 .strip .card{flex:0 0 46%;max-width:210px}
 .strip .card span{font-size:15px;padding:7px 10px 9px}
+.alllink{display:block;margin:26px auto 0;padding:12px 18px;width:max-content;border:2px solid var(--line,rgba(255,255,255,.28));border-radius:999px;color:inherit;font-weight:700;font-size:16px;text-decoration:none}
+.alllink[hidden]{display:none}
+/* ---- what a report's QR code opens: choose a language, then the report's own rubric with videos under each stroke ---- */
+#pick{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px;padding:24px 24px 14vh}
+.pick-crest{width:118px;height:108px;object-fit:contain;background:#fff;border-radius:28px;padding:8px}
+.pick-btns{display:grid;gap:14px;width:100%;max-width:300px}
+.pick-btns button{height:68px;border-radius:22px;background:var(--sky);color:var(--deep);font-size:26px;font-weight:700}
+.pick-btns button[lang=ko]{font-weight:400}
+#report{padding:8px 14px 48px}
+#report{padding-top:max(14px,env(safe-area-inset-top))}
+#report h1{margin:6px 4px 14px;font-size:clamp(22px,6.3vw,30px);line-height:1.1}
+
+
+/* the sheet copies the paper report: white page, navy benchmark column, yellow student box, light blue standard */
+.paper{background:#fff;color:#002147;border-radius:18px;padding:14px 12px 6px;font-family:system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.sh-top{display:flex;align-items:center;gap:10px;padding:0 2px 10px;margin-bottom:10px;border-bottom:2px solid #002147}
+.sh-top img{flex:none;width:46px;height:42px;object-fit:contain}
+.sh-top div{min-width:0;display:grid;gap:5px}
+.sh-top b{font-size:15px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;line-height:1.1}
+html:lang(ko) .sh-top b{font-size:17px;letter-spacing:0}
+.sh-keys{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12px;font-weight:600;color:#334155}
+.sh-keys span{display:inline-flex;align-items:center;gap:5px}
+.sh-keys i{width:15px;height:15px;border-radius:4px;box-sizing:border-box}
+.k-std{background:#dff0fb;border:1px solid #a9d6f2}
+.k-me{background:#fff;border:2.5px solid #f5b301}
+.sh-heads,.sh-cells{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.sh-heads span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:34px;padding:3px 2px;background:#f1f5f9;border:1px solid #cbd5e1;margin-left:-1px;font-size:clamp(9px,2.7vw,12px);line-height:1.1;font-weight:700;color:#1e293b;overflow:hidden;box-sizing:border-box;min-width:0}
+.sh-heads span:first-child{margin-left:0}
+.sh-heads .is-bench{background:#002147;border-color:#002147;color:#fff}
+html:lang(ko) .sh-heads span{font-size:clamp(9px,2.8vw,12px)}
+.sh-row{padding:12px 0 12px;border-bottom:1px solid #e2e8f0}
+.sh-row:last-child{border-bottom:0}
+.sh-row h2{margin:0 2px 14px;font-size:15px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;font-family:inherit}
+html:lang(ko) .sh-row h2{font-size:19px;font-weight:400;letter-spacing:0}
+.sh-cells i{position:relative;height:50px;border:1px solid #cbd5e1;margin-left:-1px;box-sizing:border-box;background:
+  linear-gradient(#dbe2ea,#dbe2ea) center 14px/62% 3px no-repeat,linear-gradient(#dbe2ea,#dbe2ea) center 23px/74% 3px no-repeat,linear-gradient(#dbe2ea,#dbe2ea) center 32px/54% 3px no-repeat,#fff}
+.sh-cells i:first-child{margin-left:0}
+.sh-cells .is-std{background-color:#dff0fb}
+.sh-cells .is-me::after{content:"";position:absolute;inset:-2px;border:3px solid #f5b301;border-radius:3px;z-index:1;opacity:0;transform:scale(1.35);transition:opacity .35s ease,transform .45s cubic-bezier(.2,1.4,.4,1);transition-delay:calc(var(--n)*.28s)}
+.sh-cells .is-me::before{content:"✓";position:absolute;left:-2px;top:-11px;z-index:2;min-width:18px;height:15px;padding:0 3px;border-radius:4px 4px 4px 0;background:#f5b301;color:#3d2a00;font:800 11px/15px system-ui,sans-serif;text-align:center;opacity:0;transition:opacity .3s ease;transition-delay:calc(var(--n)*.28s + .15s)}
+.st1 .sh-cells .is-me::after{opacity:1;transform:none}
+.st1 .sh-cells .is-me::before{opacity:1}
+.sh-more{display:flex;align-items:center;gap:9px;width:100%;box-sizing:border-box;height:0;margin-top:0;padding:0 12px 0 7px;border-radius:12px;background:#e6f1fa;color:#002147;font-size:15px;font-weight:700;line-height:1;font-family:inherit;text-align:left;overflow:hidden;opacity:0;transition:height .4s ease,margin-top .4s ease,opacity .4s ease;transition-delay:calc(var(--n)*.1s)}
+.st2 .sh-more{height:46px;margin-top:10px;opacity:1}
+.sh-more::before{content:"";flex:none;width:32px;height:32px;border-radius:50%;background:#002147 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M9.5 6.5v11l9-5.5z'/%3E%3C/svg%3E") center/20px no-repeat}
+.sh-more span{flex:1}
+.sh-more svg{flex:none;width:20px;height:20px;fill:none;stroke:#002147;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s ease}
+.open .sh-more svg{transform:rotate(180deg)}
+.sh-row h2,.sh-cells{cursor:pointer}
+.sh-vids{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s cubic-bezier(.3,.8,.3,1)}
+.open .sh-vids{grid-template-rows:1fr}
+.sh-vids>div{min-height:0;overflow:hidden;display:grid;align-items:start;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;opacity:0;transition:opacity .35s ease}
+.open .sh-vids>div{opacity:1}
+.sh-vid{display:block;margin-top:10px;width:100%;text-align:left;color:#002147;position:relative}
+.sh-ph{display:block;position:relative;border-radius:10px;overflow:hidden;background:#acd4f1}
+.sh-ph img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.sh-ph::before{content:"";position:absolute;inset:0;background:rgba(0,26,56,.34)}
+.sh-ph::after{content:"";position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;box-shadow:0 2px 8px rgba(0,20,45,.35);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23002147' d='M9.5 6.5v11l9-5.5z'/%3E%3C/svg%3E") center/24px no-repeat}
+.sh-vid>span:last-child{display:block;padding:5px 1px 0;font-size:13.5px;line-height:1.18;font-weight:700}
+.sh-note{margin:9px 2px 0;font-size:14px;font-weight:600;color:#475569}
+.noanim *,.noanim *::before,.noanim *::after{transition:none!important}
+.rp-foot{display:grid;justify-items:center;gap:8px;margin-top:22px}
+.rp-foot .lang button{min-width:64px}
+.rp-all{display:block;padding:8px 10px;color:var(--soft);font-size:16px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+@media (min-width:640px){.paper{padding:20px 22px 10px}.sh-cells i{height:64px;background-position:center 20px,center 30px,center 40px,0 0}.sh-vid>span:last-child{font-size:15px}.sh-ph::after{width:52px;height:52px;margin:-26px 0 0 -26px;background-size:30px}}
+/* a report's video opens on top of the sheet; tap outside to close */
+#shade{position:fixed;inset:0;z-index:30;background:rgba(0,14,32,.74)}
+html.pop,html.pop body{overflow:hidden}
+html.pop #play{position:fixed;z-index:31;left:50%;top:50%;transform:translate(-50%,-50%);width:min(calc(100% - 20px),540px);max-width:none;max-height:calc(100% - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;margin:0;padding-bottom:16px;border-radius:24px;background:var(--deep);box-shadow:0 18px 60px rgba(0,0,0,.55)}
+html.pop #more,html.pop #allLink{display:none!important}
+.closebar{position:sticky;top:0;height:0;z-index:6;display:flex;justify-content:flex-end}
+.closebar button{width:42px;height:42px;margin:8px 8px 0 0;border-radius:50%;background:rgba(0,33,71,.82);display:grid;place-items:center}
+.closebar svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2.8;stroke-linecap:round}
+.nextv{display:flex;align-items:center;gap:10px;width:calc(100% - 28px);margin:16px 14px 0;padding:12px 14px 12px 16px;border-radius:16px;background:var(--raised);text-align:left}
+.nextv small{display:block;font-size:13px;font-weight:600;color:var(--sky)}
+.nextv b{display:block;font-size:18px;font-weight:700;line-height:1.15}
+html:lang(ko) .nextv b{font-weight:400}
+.nextv span{flex:1;min-width:0}
+.nextv svg{width:22px;height:22px;fill:none;stroke:var(--sky);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 </style>
+<main id="pick" hidden>
+  <img class="pick-crest" id="pickCrest" alt="Chadwick Dolphins">
+  <div class="pick-btns" id="pickBtns" role="group" aria-label="Language / 언어">
+    <button type="button" data-lang="ko" lang="ko">한국어</button>
+    <button type="button" data-lang="en" lang="en">English</button>
+  </div>
+</main>
+<main id="report" class="col" hidden>
+  <h1 id="rpTitle"></h1>
+  <div id="rpBody"></div>
+  <div class="rp-foot" id="rpFoot"><a class="rp-all" id="rpAll"></a></div>
+</main>
+<div id="shade" hidden></div>
 <main id="play" class="col" hidden>
+  <div class="closebar" id="closeBar" hidden><button type="button" id="closeX"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="stage">
     <canvas id="stage" role="img" aria-label=""></canvas>
     <button type="button" class="tap" id="tap" tabindex="-1" aria-hidden="true"></button>
@@ -139,6 +232,8 @@ html:lang(ko) h1{font-weight:400;letter-spacing:0;line-height:1.12}
     <ol class="cues"><li id="c1"></li><li id="c2"></li><li id="c3"></li></ol>
     <p class="drill"><svg viewBox="0 0 40 26" aria-hidden="true"><rect x="2" y="3" width="36" height="20" rx="9" fill="#569FD3"/><rect x="13" y="9" width="14" height="8" rx="4" fill="#002B54" opacity=".35"/></svg><span id="drill"></span></p>
     <div class="more" id="more"><h2 id="moreTitle"></h2><div class="strip" id="strip"></div></div>
+    <button type="button" class="nextv" id="nextV" hidden><span><small id="nextVWord"></small><b id="nextVTitle"></b></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <a class="alllink" id="allLink" data-u="all" hidden></a>
   </section>
 </main>
 
@@ -5980,19 +6075,35 @@ const SWIM_ENGINES = {
   const asked = String(window.PLAYER_START || q.a || '').split(',').map((x) => x.trim()).filter((x) => LIST.some((i) => i.id === x));
   const solo = !!(window.PLAYER_SOLO || q.solo) && asked.length > 0;
   if (window.PLAYER_LANG === 'ko' || q.lang === 'ko') lang = 'ko';
-  const pool = solo ? LIST.filter((i) => asked.includes(i.id)) : LIST;
+  // ---- a report's QR code: ?l= the three levels on the report (freestyle, backstroke, breaststroke; 0 = not assessed), ?s= the grade's standards
+  const RUBRIC = {"heads": {"en": ["Emerging", "Developing", "Developing", "Chadwick Benchmark", "Strive for Excellence!"], "ko": ["시작 단계", "발전 단계", "발전 단계", "채드윅 기준", "우수 단계"]}, "clips": {"free": {"1": ["head", "kick"], "2": ["head", "kick", "snake"], "3": ["breath", "arms", "roll"], "4": ["roll", "snake"]}, "back": {"1": ["back-hips", "back-head"], "2": ["back-hips", "back-head", "back-kick"], "3": ["back-kick", "back-arms", "back-roll"], "4": ["back-roll", "back-entry"]}, "breast": {"1": ["breast-pull", "breast-kick"], "2": ["breast-kick", "breast-feet", "breast-pull"], "3": ["breast-timing", "breast-glide", "breast-head"], "4": ["breast-glide", "breast-head"]}}, "ui": {"en": {"title": "Your swimmer's next steps", "sheet": "Swimming continuum", "me": "Student level", "std": "Grade standard", "na": "Not assessed this time", "top": "Top level. Keep it up!", "step": "Step {n} of 5", "close": "Close", "nextv": "Next video", "skip": "Skip", "vids": "{n} videos", "vid1": "1 video"}, "ko": {"title": "우리 아이의 다음 단계", "sheet": "수영 평가표", "me": "학생 수준", "std": "학년 기준", "na": "이번에는 평가하지 않았어요", "top": "가장 높은 단계예요. 계속 이렇게!", "step": "5단계 중 {n}단계", "close": "닫기", "nextv": "다음 영상", "skip": "건너뛰기", "vids": "영상 {n}개", "vid1": "영상 1개"}}};
+  const digits = (v) => (/^[0-5]{3}$/.test(v || '') ? v.split('').map(Number) : null);
+  const levels = digits(q.l || window.PLAYER_L), standards = digits(q.s || window.PLAYER_S), report = !!levels && !solo;
+  const clipsFor = (k) => { const L = levels ? levels[STROKES.indexOf(k)] : 0; return ((RUBRIC.clips[k] || {})[L] || []).map((id) => LIST.find((i) => i.id === id)).filter(Boolean); };
+  // ---- language: the link can set it, else the one chosen last time on this phone; a report asks first when it has neither
+  let langSet = q.lang === 'ko' || q.lang === 'en' || window.PLAYER_LANG === 'ko' || window.PLAYER_LANG === 'en';
+  if (!langSet && !window.PLAYER_PICK) try { const v = localStorage.getItem('swimskills.lang'); if (v === 'ko' || v === 'en') { lang = v; langSet = true; } } catch (e) { /* no storage here */ }
+  const keepLang = () => { try { localStorage.setItem('swimskills.lang', lang); } catch (e) { /* no storage here */ } };
+  let lastY = 0, sheetLang = '', intro = 0, introAt = 0; const openRows = new Set();      // intro: 0 not started, 1 running, 2 done
+  const pool = solo ? [...new Set(asked)].map((id) => LIST.find((i) => i.id === id)) : LIST;   // a report's link keeps its own order
 
   // ---- a still picture of each skill, taken from its own animation
   const stills = {};
-  function still(item) {
-    if (stills[item.id]) return stills[item.id];
+  function still(item, crop) {
+    const key = item.id + (crop ? '|c' : '');
+    if (stills[key]) return stills[key];
     const c = document.createElement('canvas');
-    c.style.cssText = 'position:absolute;left:-9999px;top:0;width:320px;height:240px';
+    c.style.cssText = 'position:absolute;left:-9999px;top:0;width:' + (crop ? 352 : 320) + 'px;height:' + (crop ? 264 : 240) + 'px';
     document.body.appendChild(c);
     window.SWIM_TOPIC = item.id; SWIM_ENGINES[item.eng]();
     const E = window.SwimAnim; E.attach(c); E.setStrings({}); E.render(E.starts[1] + E.scenes[1].tHold0 - 0.05);
-    stills[item.id] = c.toDataURL('image/jpeg', 0.82); c.remove();
-    return stills[item.id];
+    let out = c;
+    if (crop) {            // a sheet's small picture: the same frame without the corner badge
+      out = document.createElement('canvas'); out.width = Math.round(c.width * 320 / 352); out.height = Math.round(c.height * 240 / 264);
+      out.getContext('2d').drawImage(c, c.width - out.width, c.height - out.height, out.width, out.height, 0, 0, out.width, out.height);
+    }
+    stills[key] = out.toDataURL('image/jpeg', 0.82); c.remove();
+    return stills[key];
   }
   function card(item) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'card';
@@ -6045,11 +6156,65 @@ const SWIM_ENGINES = {
       $('c1').textContent = w.c1; $('c2').textContent = w.c2; $('c3').textContent = w.c3; $('drill').textContent = w.drill;
       cv.setAttribute('aria-label', w.aria);
       A.setStrings(Object.assign({}, w, { ch1: U[lang].habit, ch2: U[lang].fix })); A.render(t); part = -1; ui();
+      const mine = report ? clipsFor(cur.stroke) : [], at = mine.indexOf(cur), after = at >= 0 && mine.length > 1 ? mine[(at + 1) % mine.length] : null;
+      $('nextV').hidden = !after; if (after) { $('nextVWord').textContent = RUBRIC.ui[lang].nextv; $('nextVTitle').textContent = S[after.id][lang].title; $('nextV').dataset.id = after.id; }
+      if (report) { $('where').textContent = U[lang].home; $('closeX').setAttribute('aria-label', RUBRIC.ui[lang].close); }
       const rest = pool.filter((i) => i.id !== cur.id && (solo || i.stroke === cur.stroke));
       $('more').hidden = rest.length === 0; $('moreTitle').textContent = solo ? U[lang].next : lang === 'ko' ? U[lang][cur.stroke] + ' ' + U[lang].more : U[lang].more + ' ' + U[lang][cur.stroke].toLowerCase();
       $('strip').replaceChildren(...rest.map(card));
       setBtn();
-    } else {
+    }
+    if (report) {
+      if (!cur) $('where').textContent = U[lang].home;
+      if (sheetLang !== lang) {        // the sheet is drawn once for each language
+        sheetLang = lang;
+        const R = RUBRIC.ui[lang], H = RUBRIC.heads[lang];
+        const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+        const sheet = el('div', 'paper'), top = el('div', 'sh-top'), tw = el('div'), keys = el('span', 'sh-keys'), heads = el('div', 'sh-heads'), logo = el('img');
+        const key = (cls, text) => { const k = el('span'); k.append(el('i', cls), document.createTextNode(text)); return k; };
+        if (standards) keys.append(key('k-std', R.std));
+        keys.append(key('k-me', R.me)); logo.src = $('crest').src; logo.alt = 'Chadwick Dolphins'; tw.append(el('b', '', R.sheet), keys); top.append(logo, tw);
+        for (let i = 0; i < 5; i++) if (!(i > 0 && H[i] === H[i - 1])) { let span = 1; while (i + span < 5 && H[i + span] === H[i]) span++; const h = el('span', i === 3 ? 'is-bench' : '', H[i]); h.style.gridColumn = 'span ' + span; heads.append(h); }
+        sheet.append(top, heads);
+        const later = [];
+        STROKES.forEach((k, n) => {
+          const L = levels[n], D = standards ? standards[n] : 0, row = el('section', 'sh-row'), cells = el('div', 'sh-cells'), vids = clipsFor(k), name = el('h2', '', U[lang][k]);
+          row.style.setProperty('--n', n); row.dataset.k = k;
+          cells.setAttribute('role', 'img'); cells.setAttribute('aria-label', L ? R.me + ': ' + H[L - 1] + ' (' + R.step.replace('{n}', L) + ')' : R.na);
+          for (let i = 1; i <= 5; i++) cells.append(el('i', (i === D ? 'is-std ' : '') + (i === L ? 'is-me' : '')));
+          row.append(name, cells);
+          if (vids.length) {
+            // the videos for a stroke stay folded away until its bar is tapped
+            const more = el('button', 'sh-more'), wrap = el('div', 'sh-vids'), inner = el('div');
+            more.type = 'button'; more.innerHTML = '<span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>';
+            more.firstChild.textContent = vids.length === 1 ? R.vid1 : R.vids.replace('{n}', vids.length);
+            inner.append(...vids.map((item) => { const b = el('button', 'sh-vid'), ph = el('span', 'sh-ph'), im = el('img'); b.type = 'button'; im.alt = ''; later.push([im, item]); ph.append(im); b.append(ph, el('span', '', S[item.id][lang].title)); b.addEventListener('click', () => go(item.id)); return b; }));
+            wrap.append(inner); row.append(more, wrap);
+            const set = (on, user) => {
+              row.classList.toggle('open', on); more.setAttribute('aria-expanded', String(on)); wrap.inert = !on;
+              if (on) openRows.add(k); else openRows.delete(k);
+              if (!on || !user) return;
+              // one stroke open at a time: the others fold away, and the bar that was tapped stays under the finger while they do
+              document.querySelectorAll('.sh-row.open').forEach((x) => { if (x !== row) x._set(false); });
+              const y0 = more.getBoundingClientRect().top, t0 = performance.now();
+              const reveal = () => { const r = row.getBoundingClientRect(); if (r.bottom > innerHeight) window.scrollBy({ top: Math.min(r.bottom - innerHeight + 14, r.top - 10), behavior: reduce ? 'auto' : 'smooth' }); };
+              const hold = () => { const d = more.getBoundingClientRect().top - y0; if (Math.abs(d) > 0.5) window.scrollBy(0, d); if (performance.now() - t0 < 470) requestAnimationFrame(hold); else reveal(); };
+              requestAnimationFrame(hold);
+            };
+            row._set = set; set(openRows.has(k));
+            [more, name, cells].forEach((x) => x.addEventListener('click', () => { if (intro === 2 && Date.now() - introAt > 450) set(!row.classList.contains('open'), true); }));
+          } else row.append(el('p', 'sh-note', !L ? R.na : L === 5 ? R.top : ''));
+          sheet.append(row);
+        });
+        $('rpAll').textContent = U[lang].all; $('rpAll').href = location.pathname + '?lang=' + lang;
+        $('rpTitle').textContent = R.title;
+        $('rpBody').replaceChildren(sheet);
+        requestAnimationFrame(fitHeads);
+        // the small pictures are drawn one at a time, so the page itself shows at once
+        const drawNext = () => { const x = later.shift(); if (!x) return; x[0].src = still(x[1], true); setTimeout(drawNext, 0); };
+        setTimeout(drawNext, 30);
+      }
+    } else if (!cur) {
       $('where').textContent = U[lang].home;
       $('tabs').replaceChildren(...STROKES.map((k) => {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'tab'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(k === stroke));
@@ -6066,9 +6231,14 @@ const SWIM_ENGINES = {
     pause(); A = null;
     cur = pool.find((i) => i.id === id) || null;
     if (!cur && solo) cur = pool[0];
-    $('home').hidden = !!cur; $('play').hidden = !cur;
-    $('back').hidden = !cur || (solo && pool.length < 2) || solo;
-    $('crest').hidden = !!cur && !solo;
+    const wasPop = document.documentElement.classList.contains('pop'); if (report && !wasPop) lastY = window.scrollY;
+    const picking = report && !cur && !langSet, pop = report && !!cur;     // a report: first choose a language; a video opens on top of the sheet
+    document.querySelector('.bar').hidden = picking || report; $('pick').hidden = !picking;
+    $('home').hidden = !!cur || report; $('report').hidden = !report || picking; $('play').hidden = !cur;
+    document.documentElement.classList.toggle('pop', pop); $('shade').hidden = !pop; $('closeBar').hidden = !pop;
+    $('back').hidden = !cur || solo || report;
+    $('crest').hidden = !!cur && !solo && !report;
+    $('allLink').hidden = !solo; $('allLink').href = location.pathname + (lang === 'ko' ? '?lang=ko' : '');
     if (cur) {
       stroke = cur.stroke;
       document.documentElement.lang = lang;
@@ -6077,7 +6247,34 @@ const SWIM_ENGINES = {
       words(); ui();
       if (!reduce) play();
     } else words();
-    window.scrollTo(0, 0);
+    if (!report) window.scrollTo(0, 0); else if (!cur) window.scrollTo(0, lastY);     // closing a video leaves the sheet where it was
+    if (report && !picking) fitHeads();
+    if (report && !picking && !intro) startIntro(!!cur);
+  }
+  // ---- a report's sheet opens like the paper, then shows where this swimmer is and brings the videos out
+  // the column names shrink until each fits its box, whatever font the phone has
+  function fitHeads() {
+    const hs = [...document.querySelectorAll('.sh-heads span')]; if (!hs.length || !hs[0].clientWidth) return;
+    const ctx = fitHeads.c || (fitHeads.c = document.createElement('canvas').getContext('2d'));
+    hs.forEach((h) => { h.style.fontSize = ''; });
+    let size = parseFloat(getComputedStyle(hs[0]).fontSize);
+    hs.forEach((h) => {
+      const cs = getComputedStyle(h), room = h.clientWidth - 12;        // 6px of air each side of the longest word
+      const wide = (f) => { ctx.font = cs.fontWeight + ' ' + f + 'px ' + cs.fontFamily; return Math.max(...h.textContent.split(' ').map((w) => ctx.measureText(w).width)); };
+      while (size > 6 && wide(size) > room) size -= 0.25;
+    });
+    hs.forEach((h) => { h.style.fontSize = size + 'px'; });               // one size for the whole row
+  }
+  function startIntro(skip) {
+    const box = $('report'), first = () => { const r = [...document.querySelectorAll('.sh-row')].find((x) => x._set); if (r && !openRows.size) r._set(true); };
+    const done = () => { if (intro === 2) return; intro = 2; introAt = Date.now(); box.classList.add('st1', 'st2'); first(); document.removeEventListener('pointerdown', done, true); };
+    let seen = false; try { seen = !window.PLAYER_PICK && sessionStorage.getItem('swimskills.intro') === '1'; sessionStorage.setItem('swimskills.intro', '1'); } catch (e) { /* no storage here */ }
+    intro = 1;
+    if (skip || reduce || seen) { box.classList.add('noanim'); done(); requestAnimationFrame(() => requestAnimationFrame(() => box.classList.remove('noanim'))); return; }
+    document.addEventListener('pointerdown', done, true);       // a tap skips to the end
+    setTimeout(() => { if (intro === 1) box.classList.add('st1'); }, 700);
+    setTimeout(() => { if (intro === 1) box.classList.add('st2'); }, 1900);
+    setTimeout(done, 2500);
   }
   function go(id) {
     const h = id ? '#' + id : '#';
@@ -6091,11 +6288,20 @@ const SWIM_ENGINES = {
   parts.forEach((p, i) => p.addEventListener('click', () => jump(i)));
   rope.addEventListener('click', (e) => { const h = e.target.closest('.half'); if (h && A) jump(+h.dataset.part); });
   $('back').addEventListener('click', () => go(''));
-  const setLang = (l) => { lang = l; document.documentElement.lang = l; if (A) A.attach(cv); words(); };   // the picture's labels follow the page font
+  const setLang = (l) => { lang = l; keepLang(); document.documentElement.lang = l; if (A) A.attach(cv); words(); };   // the picture's labels follow the page font
   $('langEn').addEventListener('click', () => setLang('en'));
   $('langKo').addEventListener('click', () => setLang('ko'));
   if (window.ResizeObserver) new ResizeObserver(() => { if (A) { A.resize(); A.render(t); } }).observe(cv);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (A) { A.attach(cv); A.render(t); } });
+
+  $('pickCrest').src = $('crest').src;
+  if (report) $('rpFoot').prepend($('langBox'));
+  window.addEventListener('resize', () => { if (report) fitHeads(); });
+  if (!/^ko\b/i.test(navigator.language || '')) $('pickBtns').append($('pickBtns').firstElementChild);     // the phone's own language goes on top
+  $('pickBtns').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; langSet = true; setLang(b.dataset.lang); show((location.hash || '').slice(1)); });
+  $('shade').addEventListener('click', () => go('')); $('closeX').addEventListener('click', () => go(''));
+  $('nextV').addEventListener('click', () => go($('nextV').dataset.id));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && report && cur) go(''); });
 
   show(asked[0] || (location.hash || '').slice(1));
   window.__swim = { seek(x) { pause(); t = x; draw(); }, setLang, play, pause, load: show, get t() { return t; }, get id() { return cur ? cur.id : ''; }, get anim() { return A; } };
