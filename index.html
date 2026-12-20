@@ -25,7 +25,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 html:lang(ko){word-break:keep-all;overflow-wrap:anywhere}
 /* Korean: the chunky face for names and titles, a plainer one where there is more to read */
 html:lang(ko) body{font-family:"Baloo 2","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
-html:lang(ko) :is(h1,.where,.tab,.part,.card span,.more h2,.soon,.sh-row h2,.nextv b){font-family:var(--font)}
+html:lang(ko) :is(h1,.where,.tab,.part,.card span,.more h2,.soon,.sh-row h2,.pnav button,.pstroke b){font-family:var(--font)}
 [hidden]{display:none!important}
 .col{max-width:760px;margin:0 auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -190,16 +190,19 @@ html:lang(ko) .sh-row h2{font-size:19px;font-weight:400;letter-spacing:0}
 #shade{position:fixed;inset:0;z-index:30;background:rgba(0,14,32,.74)}
 html.pop,html.pop body{overflow:hidden}
 html.pop #play{position:fixed;z-index:31;left:50%;top:50%;transform:translate(-50%,-50%);width:min(calc(100% - 20px),540px);max-width:none;max-height:calc(100% - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;margin:0;padding-bottom:16px;border-radius:24px;background:var(--deep);box-shadow:0 18px 60px rgba(0,0,0,.55)}
-html.pop #more,html.pop #allLink{display:none!important}
+html.pop #more,html.pop #allLink,html.pop .cues,html.pop .drill{display:none!important}
 .closebar{position:sticky;top:0;height:0;z-index:6;display:flex;justify-content:flex-end}
 .closebar button{width:42px;height:42px;margin:8px 8px 0 0;border-radius:50%;background:rgba(0,33,71,.82);display:grid;place-items:center}
 .closebar svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2.8;stroke-linecap:round}
-.nextv{display:flex;align-items:center;gap:10px;width:calc(100% - 28px);margin:16px 14px 0;padding:12px 14px 12px 16px;border-radius:16px;background:var(--raised);text-align:left}
-.nextv small{display:block;font-size:13px;font-weight:600;color:var(--sky)}
-.nextv b{display:block;font-size:18px;font-weight:700;line-height:1.15}
-html:lang(ko) .nextv b{font-weight:400}
-.nextv span{flex:1;min-width:0}
-.nextv svg{width:22px;height:22px;fill:none;stroke:var(--sky);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+html.pop .sheet{padding-bottom:6px}
+.pstroke{display:flex;align-items:center;justify-content:space-between;margin:6px 0 2px}
+.pstroke b{padding:5px 13px;border-radius:999px;background:var(--raised);color:var(--sky);font-size:14px;font-weight:700;letter-spacing:.02em}
+.pstroke span{font-size:14px;font-weight:600;color:var(--soft);font-variant-numeric:tabular-nums}
+.pstroke+h1{margin-top:8px}
+.pnav{display:flex;gap:10px;margin:14px 0 0}
+.pnav button{flex:1;min-width:0;height:46px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:14px;background:var(--raised);color:var(--foam);font-size:16px;font-weight:700}
+.pnav svg{flex:none;width:18px;height:18px;fill:none;stroke:var(--sky);stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.pnav button:disabled{opacity:.3}
 </style>
 <main id="pick" hidden>
   <img class="pick-crest" id="pickCrest" alt="Chadwick Dolphins">
@@ -228,11 +231,12 @@ html:lang(ko) .nextv b{font-weight:400}
     <button type="button" class="part" data-part="1" aria-pressed="false"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10"/><path d="M6.4 11.4l3.1 3.1 6.2-6.6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><span data-u="fix"></span></button>
   </div>
   <section class="sheet">
+    <p class="pstroke" id="pStroke" hidden><b id="pStrokeName"></b><span id="pCount"></span></p>
     <h1 id="title"></h1>
     <ol class="cues"><li id="c1"></li><li id="c2"></li><li id="c3"></li></ol>
     <p class="drill"><svg viewBox="0 0 40 26" aria-hidden="true"><rect x="2" y="3" width="36" height="20" rx="9" fill="#569FD3"/><rect x="13" y="9" width="14" height="8" rx="4" fill="#002B54" opacity=".35"/></svg><span id="drill"></span></p>
     <div class="more" id="more"><h2 id="moreTitle"></h2><div class="strip" id="strip"></div></div>
-    <button type="button" class="nextv" id="nextV" hidden><span><small id="nextVWord"></small><b id="nextVTitle"></b></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <div class="pnav" id="pNav" hidden><button type="button" id="prevV"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span></span></button><button type="button" id="nextV"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
     <a class="alllink" id="allLink" data-u="all" hidden></a>
   </section>
 </main>
@@ -6076,15 +6080,20 @@ const SWIM_ENGINES = {
   const solo = !!(window.PLAYER_SOLO || q.solo) && asked.length > 0;
   if (window.PLAYER_LANG === 'ko' || q.lang === 'ko') lang = 'ko';
   // ---- a report's QR code: ?l= the three levels on the report (freestyle, backstroke, breaststroke; 0 = not assessed), ?s= the grade's standards
-  const RUBRIC = {"heads": {"en": ["Emerging", "Developing", "Developing", "Chadwick Benchmark", "Strive for Excellence!"], "ko": ["시작 단계", "발전 단계", "발전 단계", "채드윅 기준", "우수 단계"]}, "clips": {"free": {"1": ["head", "kick"], "2": ["head", "kick", "snake"], "3": ["breath", "arms", "roll"], "4": ["roll", "snake"]}, "back": {"1": ["back-hips", "back-head"], "2": ["back-hips", "back-head", "back-kick"], "3": ["back-kick", "back-arms", "back-roll"], "4": ["back-roll", "back-entry"]}, "breast": {"1": ["breast-pull", "breast-kick"], "2": ["breast-kick", "breast-feet", "breast-pull"], "3": ["breast-timing", "breast-glide", "breast-head"], "4": ["breast-glide", "breast-head"]}}, "ui": {"en": {"title": "Your swimmer's next steps", "sheet": "Swimming continuum", "me": "Student level", "std": "Grade standard", "na": "Not assessed this time", "top": "Top level. Keep it up!", "step": "Step {n} of 5", "close": "Close", "nextv": "Next video", "skip": "Skip", "vids": "{n} videos", "vid1": "1 video"}, "ko": {"title": "우리 아이의 다음 단계", "sheet": "수영 평가표", "me": "학생 수준", "std": "학년 기준", "na": "이번에는 평가하지 않았어요", "top": "가장 높은 단계예요. 계속 이렇게!", "step": "5단계 중 {n}단계", "close": "닫기", "nextv": "다음 영상", "skip": "건너뛰기", "vids": "영상 {n}개", "vid1": "영상 1개"}}};
+  const RUBRIC = {"heads": {"en": ["Emerging", "Developing", "Developing", "Chadwick Benchmark", "Strive for Excellence!"], "ko": ["시작 단계", "발전 단계", "발전 단계", "채드윅 기준", "우수 단계"]}, "clips": {"free": {"1": ["head", "kick"], "2": ["head", "kick", "snake"], "3": ["breath", "arms", "roll"], "4": ["roll", "snake"]}, "back": {"1": ["back-hips", "back-head"], "2": ["back-hips", "back-head", "back-kick"], "3": ["back-kick", "back-arms", "back-roll"], "4": ["back-roll", "back-entry"]}, "breast": {"1": ["breast-pull", "breast-kick"], "2": ["breast-kick", "breast-feet", "breast-pull"], "3": ["breast-timing", "breast-glide", "breast-head"], "4": ["breast-glide", "breast-head"]}}, "ui": {"en": {"title": "Your swimmer's next steps", "sheet": "Swimming continuum", "me": "Student level", "std": "Grade standard", "na": "Not assessed this time", "top": "Top level. Keep it up!", "step": "Step {n} of 5", "close": "Close", "nextv": "Next", "skip": "Skip", "vids": "{n} videos", "vid1": "1 video", "prevv": "Previous"}, "ko": {"title": "우리 아이의 다음 단계", "sheet": "수영 평가표", "me": "학생 수준", "std": "학년 기준", "na": "이번에는 평가하지 않았어요", "top": "가장 높은 단계예요. 계속 이렇게!", "step": "5단계 중 {n}단계", "close": "닫기", "nextv": "다음", "skip": "건너뛰기", "vids": "영상 {n}개", "vid1": "영상 1개", "prevv": "이전"}}};
   const digits = (v) => (/^[0-5]{3}$/.test(v || '') ? v.split('').map(Number) : null);
   const levels = digits(q.l || window.PLAYER_L), standards = digits(q.s || window.PLAYER_S), report = !!levels && !solo;
-  const clipsFor = (k) => { const L = levels ? levels[STROKES.indexOf(k)] : 0; return ((RUBRIC.clips[k] || {})[L] || []).map((id) => LIST.find((i) => i.id === id)).filter(Boolean); };
+  // v = videos chosen for this student by a teacher or the AI, one letter each (a = first in LIST); without it the level decides
+  const vq = String(window.PLAYER_V || q.v || ''), chosen = /^[a-z]{1,18}$/.test(vq) ? vq.split('').map((ch) => LIST[ch.charCodeAt(0) - 97]).filter(Boolean) : null;
+  const clipsFor = (k) => {
+    if (chosen && chosen.length) return LIST.filter((i) => i.stroke === k && chosen.indexOf(i) >= 0);
+    const L = levels ? levels[STROKES.indexOf(k)] : 0; return ((RUBRIC.clips[k] || {})[L] || []).map((id) => LIST.find((i) => i.id === id)).filter(Boolean);
+  };
   // ---- language: the link can set it, else the one chosen last time on this phone; a report asks first when it has neither
   let langSet = q.lang === 'ko' || q.lang === 'en' || window.PLAYER_LANG === 'ko' || window.PLAYER_LANG === 'en';
   if (!langSet && !window.PLAYER_PICK) try { const v = localStorage.getItem('swimskills.lang'); if (v === 'ko' || v === 'en') { lang = v; langSet = true; } } catch (e) { /* no storage here */ }
   const keepLang = () => { try { localStorage.setItem('swimskills.lang', lang); } catch (e) { /* no storage here */ } };
-  let lastY = 0, sheetLang = '', intro = 0, introAt = 0; const openRows = new Set();      // intro: 0 not started, 1 running, 2 done
+  let lastY = 0, sheetLang = '', intro = 0, introAt = 0, moved = false; const openRows = new Set();      // intro: 0 not started, 1 running, 2 done
   const pool = solo ? [...new Set(asked)].map((id) => LIST.find((i) => i.id === id)) : LIST;   // a report's link keeps its own order
 
   // ---- a still picture of each skill, taken from its own animation
@@ -6156,8 +6165,11 @@ const SWIM_ENGINES = {
       $('c1').textContent = w.c1; $('c2').textContent = w.c2; $('c3').textContent = w.c3; $('drill').textContent = w.drill;
       cv.setAttribute('aria-label', w.aria);
       A.setStrings(Object.assign({}, w, { ch1: U[lang].habit, ch2: U[lang].fix })); A.render(t); part = -1; ui();
-      const mine = report ? clipsFor(cur.stroke) : [], at = mine.indexOf(cur), after = at >= 0 && mine.length > 1 ? mine[(at + 1) % mine.length] : null;
-      $('nextV').hidden = !after; if (after) { $('nextVWord').textContent = RUBRIC.ui[lang].nextv; $('nextVTitle').textContent = S[after.id][lang].title; $('nextV').dataset.id = after.id; }
+      // a report's pop-up steps through every suggested video, stroke after stroke
+      const mine = report ? STROKES.flatMap(clipsFor) : [], at = mine.indexOf(cur), R = RUBRIC.ui[lang];
+      $('pStroke').hidden = !report; $('pStrokeName').textContent = U[lang][cur.stroke]; $('pCount').textContent = at >= 0 && mine.length > 1 ? (at + 1) + ' / ' + mine.length : '';
+      $('pNav').hidden = at < 0 || mine.length < 2;
+      [['prevV', mine[at - 1], R.prevv], ['nextV', mine[at + 1], R.nextv]].forEach(([id, to, word]) => { const b = $(id); b.disabled = !to; b.dataset.id = to ? to.id : ''; b.querySelector('span').textContent = word; b.setAttribute('aria-label', word + (to ? ': ' + S[to.id][lang].title : '')); });
       if (report) { $('where').textContent = U[lang].home; $('closeX').setAttribute('aria-label', RUBRIC.ui[lang].close); }
       const rest = pool.filter((i) => i.id !== cur.id && (solo || i.stroke === cur.stroke));
       $('more').hidden = rest.length === 0; $('moreTitle').textContent = solo ? U[lang].next : lang === 'ko' ? U[lang][cur.stroke] + ' ' + U[lang].more : U[lang].more + ' ' + U[lang][cur.stroke].toLowerCase();
@@ -6247,7 +6259,10 @@ const SWIM_ENGINES = {
       words(); ui();
       if (!reduce) play();
     } else words();
-    if (!report) window.scrollTo(0, 0); else if (!cur) window.scrollTo(0, lastY);     // closing a video leaves the sheet where it was
+    // the sheet behind the pop-up opens the stroke of the video on show, so closing lands beside it
+    if (pop) document.querySelectorAll('.sh-row').forEach((r) => { if (r._set && r.classList.contains('open') !== (r.dataset.k === cur.stroke)) { r._set(r.dataset.k === cur.stroke); moved = true; } });
+    if (!report) window.scrollTo(0, 0);
+    else if (!cur) { window.scrollTo(0, lastY); const r = document.querySelector('.sh-row.open'); if (r && moved) r.scrollIntoView({ block: 'nearest' }); moved = false; }     // closing a video leaves the sheet where it was
     if (report && !picking) fitHeads();
     if (report && !picking && !intro) startIntro(!!cur);
   }
@@ -6300,7 +6315,7 @@ const SWIM_ENGINES = {
   if (!/^ko\b/i.test(navigator.language || '')) $('pickBtns').append($('pickBtns').firstElementChild);     // the phone's own language goes on top
   $('pickBtns').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; langSet = true; setLang(b.dataset.lang); show((location.hash || '').slice(1)); });
   $('shade').addEventListener('click', () => go('')); $('closeX').addEventListener('click', () => go(''));
-  $('nextV').addEventListener('click', () => go($('nextV').dataset.id));
+  ['prevV', 'nextV'].forEach((id) => $(id).addEventListener('click', () => { if ($(id).dataset.id) go($(id).dataset.id); }));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && report && cur) go(''); });
 
   show(asked[0] || (location.hash || '').slice(1));
